@@ -20,10 +20,13 @@ import '../aspetto/tavolozza.dart';
 import '../aspetto/testi.dart';
 import '../dati/database.dart';
 import '../dati/errori.dart';
+import '../dati/mappe.dart';
+import '../dominio/mappa.dart';
 import '../dominio/tragitti.dart';
 import '../misurazione/misurazione.dart';
 import '../servizi.dart';
 import 'due_versioni.dart';
+import 'gesti_mappa.dart';
 
 /// Da dove si è scelto il mezzo, per `tragitto_sistemato` (07).
 enum DaDove {
@@ -84,6 +87,12 @@ class ComeCiArrivi extends StatelessWidget {
     required this.tragitto,
     required this.da,
     required this.onScegli,
+    this.viaggioId,
+    this.daPosto,
+    this.daPlaceId,
+    this.aPosto,
+    this.aPlaceId,
+    this.rete = false,
   });
 
   /// Il tragitto con il mezzo scelto nel foglio.
@@ -91,6 +100,15 @@ class ComeCiArrivi extends StatelessWidget {
 
   /// Il titolo della tappa prima.
   final String da;
+
+  /// Per chiedere a Google il tempo vero (tela, 173): il viaggio, e i posti
+  /// delle due tappe. Senza, la riga non c'è.
+  final String? viaggioId;
+  final Coordinate? daPosto;
+  final String? daPlaceId;
+  final Coordinate? aPosto;
+  final String? aPlaceId;
+  final bool rete;
 
   /// `null` per togliere il mezzo.
   final ValueChanged<Mezzo?> onScegli;
@@ -157,6 +175,26 @@ class ComeCiArrivi extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
+          if ((viaggioId, scelto, daPosto, aPosto) case (
+            final v?,
+            final m?,
+            final d?,
+            final a?,
+          )) ...[
+            _TempoDiGoogle(
+              key: ValueKey('google|${m.codice}|$d|$a|$daPlaceId|$aPlaceId'),
+              viaggioId: v,
+              mezzo: m,
+              da: d,
+              a: a,
+              daPlaceId: daPlaceId,
+              aPlaceId: aPlaceId,
+              spazio: t.spazio,
+              stima: t.stima(),
+              rete: rete,
+            ),
+            const SizedBox(height: 10),
+          ],
           if (t.nonCiStai) ...[
             Text(
               'Non ci stai: fra le due tappe ci sono '
@@ -183,6 +221,175 @@ class ComeCiArrivi extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Il tempo vero di Google col mezzo scelto (CR-07, passo 2; tela, 173):
+/// si chiede con un tocco, si vede finché il foglio è aperto, e non si
+/// tiene. Vuole la rete; si conta sul tetto come una guida.
+class _TempoDiGoogle extends StatefulWidget {
+  const _TempoDiGoogle({
+    super.key,
+    required this.viaggioId,
+    required this.mezzo,
+    required this.da,
+    required this.a,
+    required this.daPlaceId,
+    required this.aPlaceId,
+    required this.spazio,
+    required this.stima,
+    required this.rete,
+  });
+
+  final String viaggioId;
+  final Mezzo mezzo;
+  final Coordinate da;
+  final Coordinate a;
+  final String? daPlaceId;
+  final String? aPlaceId;
+
+  /// Il tempo libero fra le due tappe, e la stima di Trolley: per l'evento.
+  final Duration spazio;
+  final Duration? stima;
+  final bool rete;
+
+  @override
+  State<_TempoDiGoogle> createState() => _TempoDiGoogleState();
+}
+
+class _TempoDiGoogleState extends State<_TempoDiGoogle> {
+  bool _chiedo = false;
+  TempoDiGoogle? _tempo;
+  String? _niente;
+
+  Future<void> _chiedi() async {
+    final servizi = Servizi.of(context);
+    final prima = servizi.mappe.consumo;
+    setState(() => _chiedo = true);
+    String esito;
+    try {
+      final tempo = await servizi.mappe.tragitto(
+        viaggioId: widget.viaggioId,
+        da: widget.da,
+        a: widget.a,
+        placeIdDa: widget.daPlaceId,
+        placeIdA: widget.aPlaceId,
+        mezzo: widget.mezzo,
+      );
+      esito = tempo == null ? 'nessuno' : 'ok';
+      if (mounted) {
+        setState(() {
+          _tempo = tempo;
+          _niente = tempo == null
+              ? 'Google non trova una strada ${mezzoInFrase(widget.mezzo)}.'
+              : null;
+        });
+      }
+    } on ErroreTrolley catch (e) {
+      esito = e.codice == CodiciServer.tettoMappe ? 'tetto' : 'errore';
+      if (mounted) mostraMessaggio(context, e.messaggio, errore: true);
+    } finally {
+      if (mounted) setState(() => _chiedo = false);
+    }
+    // `tragitto_chiesto` (07): il mezzo, com'è andata, se ci si sta e se la
+    // stima era giusta. Mai dove, mai i tempi.
+    final tempo = _tempo;
+    await servizi.misurazione.registra(Eventi.tragittoChiesto, {
+      'viaggio_id': widget.viaggioId,
+      'mezzo': widget.mezzo.codice,
+      'esito': esito,
+      if (tempo != null) ...{
+        'ci_sta': tempo.durata <= widget.spazio,
+        if (widget.stima != null)
+          'stima': tempo.durata > widget.stima!
+              ? 'corta'
+              : tempo.durata < widget.stima! - const Duration(minutes: 5)
+              ? 'lunga'
+              : 'giusta',
+      },
+    });
+    await registraConsumo(
+      servizi.misurazione,
+      servizi.mappe,
+      viaggioId: widget.viaggioId,
+      prima: prima,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tempo = _tempo;
+    if (tempo != null) {
+      return Semantics(
+        label:
+            'Con Google, ${mezzoInFrase(widget.mezzo)} ${durataBreve(tempo.durata)}, '
+            '${distanza(tempo.metri)}',
+        excludeSemantics: true,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            color: Colori.bianco,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colori.cenere, width: 2),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.schedule_rounded,
+                size: 22,
+                color: Colori.cobalto,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${nomeMezzo(widget.mezzo)}, '
+                      '${durataBreve(tempo.durata)} · ${distanza(tempo.metri)}',
+                      style: Testi.evidenza.copyWith(
+                        color: tempo.durata > widget.spazio
+                            ? Colori.pericolo
+                            : Colori.inchiostro,
+                        fontSize: 15,
+                      ),
+                    ),
+                    Text(
+                      Servizi.of(context).mappe.attribuzioneRicerca,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF5E5E5E),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PulsanteGrande(
+          etichetta: 'Chiedi a Google quanto ci vuole',
+          secondario: true,
+          icona: Icons.schedule_rounded,
+          inCorso: _chiedo,
+          motivo: widget.rete ? null : motivoSenzaRete,
+          onPressed: widget.rete && !_chiedo ? _chiedi : null,
+        ),
+        if (_niente case final n?)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              n,
+              style: Testi.didascalia.copyWith(color: Colori.grafite),
+            ),
+          ),
+      ],
     );
   }
 }

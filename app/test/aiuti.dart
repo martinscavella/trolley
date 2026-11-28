@@ -1833,6 +1833,9 @@ class MappeFinte implements Mappe {
   /// Le linee dell'ultima mappa disegnata.
   var linee = <LineaMappa>[];
 
+  /// I segni dell'ultima mappa.
+  var segni = <SegnoMappa>[];
+
   @override
   Widget mappa(
     BuildContext context, {
@@ -1849,6 +1852,7 @@ class MappeFinte implements Mappe {
   }) {
     this.zonaDelLogo = zonaDelLogo;
     this.linee = linee;
+    this.segni = segni;
     return _MappaFinta(
       segni: segni,
       onPronta: () => onPronta(_ControlloFinto(inquadrature)),
@@ -1866,6 +1870,7 @@ class MappeFinte implements Mappe {
       schede: _consumo.schede,
       destinazioni: _consumo.destinazioni,
       mezzi: _consumo.mezzi,
+      tragitti: _consumo.tragitti,
       fermati: _consumo.fermati + 1,
     );
     return ErroreTrolley(messaggio, codice: CodiciServer.tettoMappe);
@@ -1891,6 +1896,7 @@ class MappeFinte implements Mappe {
       schede: _consumo.schede,
       destinazioni: _consumo.destinazioni,
       mezzi: _consumo.mezzi,
+      tragitti: _consumo.tragitti,
       fermati: _consumo.fermati,
     );
     return [
@@ -1916,6 +1922,7 @@ class MappeFinte implements Mappe {
       schede: _consumo.schede,
       destinazioni: _consumo.destinazioni,
       mezzi: _consumo.mezzi,
+      tragitti: _consumo.tragitti,
       fermati: _consumo.fermati,
     );
     final posto = posti[id];
@@ -1936,6 +1943,7 @@ class MappeFinte implements Mappe {
       schede: _consumo.schede + 1,
       destinazioni: _consumo.destinazioni,
       mezzi: _consumo.mezzi,
+      tragitti: _consumo.tragitti,
       fermati: _consumo.fermati,
     );
     return schedaDelPosto?.call(id) ??
@@ -1966,9 +1974,42 @@ class MappeFinte implements Mappe {
       schede: _consumo.schede,
       destinazioni: _consumo.destinazioni,
       mezzi: _consumo.mezzi + 1,
+      tragitti: _consumo.tragitti,
       fermati: _consumo.fermati,
     );
     return percorsoMezzi;
+  }
+
+  /// Il tempo che dà [tragitto]; `null`: Google non trova una strada.
+  TempoDiGoogle? tempoDiGoogle;
+
+  /// I tragitti chiesti, con il mezzo.
+  final tragittiChiesti =
+      <({Coordinate da, Coordinate a, String? placeIdA, Mezzo mezzo})>[];
+
+  @override
+  Future<TempoDiGoogle?> tragitto({
+    required String viaggioId,
+    required Coordinate da,
+    required Coordinate a,
+    String? placeIdDa,
+    String? placeIdA,
+    required Mezzo mezzo,
+  }) async {
+    if (tetto) {
+      throw _fermato('Per oggi, in questo viaggio, le guide sono finite.');
+    }
+    tragittiChiesti.add((da: da, a: a, placeIdA: placeIdA, mezzo: mezzo));
+    _consumo = ConsumoMappe(
+      ricerche: _consumo.ricerche,
+      dettagli: _consumo.dettagli,
+      schede: _consumo.schede,
+      destinazioni: _consumo.destinazioni,
+      mezzi: _consumo.mezzi,
+      tragitti: _consumo.tragitti + 1,
+      fermati: _consumo.fermati,
+    );
+    return tempoDiGoogle;
   }
 
   @override
@@ -1984,6 +2025,7 @@ class MappeFinte implements Mappe {
       schede: _consumo.schede,
       destinazioni: _consumo.destinazioni + 1,
       mezzi: _consumo.mezzi,
+      tragitti: _consumo.tragitti,
       fermati: _consumo.fermati,
     );
   }
@@ -2207,6 +2249,22 @@ class PosizioneFinta implements Posizione {
 
 /// Le Mappe del telefono finte: si ricorda dove l'hanno mandata.
 class MappeDelTelefonoFinte implements MappeDelTelefono {
+  /// Le app che il telefono finto ha, e quelle aperte.
+  final app = <AppDelMezzo>[];
+  final appAperte = <AppDelMezzo>[];
+
+  @override
+  Future<List<AppDelMezzo>> appPer(Mezzo mezzo) async => [
+    for (final a in app)
+      if (appDeiMezzi[mezzo]?.contains(a) ?? false) a,
+  ];
+
+  @override
+  Future<bool> apri(AppDelMezzo app) async {
+    appAperte.add(app);
+    return true;
+  }
+
   final aperte =
       <
         ({

@@ -26,11 +26,93 @@ abstract interface class MappeDelTelefono {
     bool conGoogle = false,
     Mezzo mezzo = Mezzo.aPiedi,
   });
+
+  /// Le app del [mezzo] che il telefono ha (CR-07; 04, regola 38; tela,
+  /// 174): di noleggio per il monopattino, dei taxi per il taxi. Vuoto per
+  /// gli altri mezzi, o se non ce n'è nessuna.
+  Future<List<AppDelMezzo>> appPer(Mezzo mezzo);
+
+  /// Apre [app]. `false` se non si è aperta.
+  Future<bool> apri(AppDelMezzo app);
 }
+
+/// Un'app che porta col mezzo: il nome, e l'indirizzo che la apre. Quando
+/// il fornitore non lo documenta se ne provano più d'uno ([anche]): vale il
+/// primo che il telefono riconosce.
+class AppDelMezzo {
+  const AppDelMezzo(this.nome, this.indirizzo, {this.anche = const []});
+
+  final String nome;
+  final String indirizzo;
+  final List<String> anche;
+
+  List<String> get indirizzi => [indirizzo, ...anche];
+
+  @override
+  bool operator ==(Object other) =>
+      other is AppDelMezzo &&
+      other.nome == nome &&
+      other.indirizzo == indirizzo;
+
+  @override
+  int get hashCode => Object.hash(nome, indirizzo);
+}
+
+/// Le app che si cercano, in quest'ordine: le più diffuse in Europa. Gli
+/// indirizzi stanno anche in Info.plist (LSApplicationQueriesSchemes) e nel
+/// manifesto di Android (queries): un'app non elencata lì non si vede. Un
+/// indirizzo sbagliato fa solo mancare il tasto. Documentati: `uber://`,
+/// `voiapp://` (docs.voiscooters.com); gli altri si provano sul telefono.
+const appDeiMezzi = {
+  Mezzo.taxi: [
+    AppDelMezzo('Uber', 'uber://'),
+    AppDelMezzo('Bolt', 'bolt://'),
+    AppDelMezzo('FreeNow', 'freenow://'),
+    AppDelMezzo('Cabify', 'cabify://'),
+  ],
+  Mezzo.monopattino: [
+    AppDelMezzo('Lime', 'limebike://', anche: ['lime://']),
+    AppDelMezzo('Dott', 'ridedott://', anche: ['dott://', 'dottapp://']),
+    AppDelMezzo('Voi', 'voiapp://'),
+    AppDelMezzo('Bird', 'bird://'),
+  ],
+};
 
 /// Apple Mappe su iOS, Google Maps su Android.
 class MappeDiSistema implements MappeDelTelefono {
   const MappeDiSistema();
+
+  @override
+  Future<List<AppDelMezzo>> appPer(Mezzo mezzo) async => [
+    for (final app in appDeiMezzi[mezzo] ?? const <AppDelMezzo>[])
+      if (await _riconosciuto(app) case final indirizzo?)
+        AppDelMezzo(app.nome, indirizzo),
+  ];
+
+  /// Il primo indirizzo dell'app che il telefono sa aprire; `null` se
+  /// nessuno: l'app non c'è.
+  static Future<String?> _riconosciuto(AppDelMezzo app) async {
+    for (final indirizzo in app.indirizzi) {
+      try {
+        if (await canLaunchUrl(Uri.parse(indirizzo))) return indirizzo;
+      } on Object {
+        continue;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<bool> apri(AppDelMezzo app) async {
+    try {
+      return await launchUrl(
+        Uri.parse(app.indirizzo),
+        mode: LaunchMode.externalApplication,
+      );
+    } on Object {
+      return false;
+    }
+  }
 
   @override
   Future<bool> portami({

@@ -7,7 +7,6 @@ import '../aspetto/formati.dart';
 import '../aspetto/mezzi.dart';
 import '../aspetto/movimento.dart';
 import '../aspetto/pagina.dart';
-import '../aspetto/piattaforma.dart';
 import '../aspetto/segni_mappa.dart';
 import '../aspetto/tavolozza.dart';
 import '../aspetto/testi.dart';
@@ -15,10 +14,13 @@ import '../dati/database.dart';
 import '../dati/errori.dart';
 import '../dati/guida.dart';
 import '../dati/lettura.dart';
+import '../dati/mappe_del_telefono.dart';
 import '../dati/mappe.dart';
 import '../dominio/mappa.dart';
+import '../dominio/mezzi_pubblici.dart';
 import '../dominio/tappe.dart';
 import '../dominio/tragitti.dart';
+import '../misurazione/misurazione.dart';
 import '../servizi.dart';
 import 'gesti_mappa.dart';
 import 'gesti_tappa.dart';
@@ -84,7 +86,19 @@ class _SchermataNavigazioneState extends State<SchermataNavigazione> {
 
   /// La vista della guida c'è solo con la sessione pronta.
   bool _sessione = false;
-  final _vistaPronta = Completer<ControlloGuida>();
+  var _vistaPronta = Completer<ControlloGuida>();
+
+  /// La guida è preparata (le condizioni, la sessione, gli ascolti): una
+  /// volta, anche se si passa ai mezzi e si torna.
+  bool _guidaPronta = false;
+
+  /// Coi mezzi (CR-07, passo 3; tela, 164): il percorso di Google, il passo
+  /// di adesso, e la mappa di Google al posto di quella della guida, con la
+  /// linea, le fermate e il puntino.
+  PercorsoMezzi? _percorso;
+  int _passo = 0;
+  ControlloMappa? _mappa;
+  bool get _coiMezzi => _mezzo == Mezzo.mezzi;
 
   /// La mappa segue la persona, finché non la si sposta col dito.
   /// All'inizio la mappa guarda la tappa: il pulsante tondo porta da te.
@@ -114,15 +128,49 @@ class _SchermataNavigazioneState extends State<SchermataNavigazione> {
 
   Coordinate get _posto => widget.tappa.posto!;
 
-  /// Il mezzo con cui si guida: quello della tappa, se la guida lo porta;
-  /// altrimenti a piedi (CR-07; tela, 171).
-  late Mezzo _mezzo = switch (widget.tappa.mezzoTappa) {
-    final m? when m.guidabile => m,
-    _ => Mezzo.aPiedi,
-  };
+  /// Il mezzo con cui si va: quello della tappa, o a piedi (CR-07; tela,
+  /// 171). Coi mezzi pubblici la guida di Google non c'è: i passi.
+  late Mezzo _mezzo = widget.tappa.mezzoTappa ?? Mezzo.aPiedi;
+
+  /// Da dove si è partiti coi mezzi, per `percorso_coi_mezzi`.
+  late DaDoveMezzi _daDoveMezzi = DaDoveMezzi.portami;
 
   /// Si sta ricalcolando la strada per un mezzo nuovo.
   bool _cambio = false;
+
+  /// Le app del mezzo che il telefono ha: di noleggio col monopattino, dei
+  /// taxi col taxi (tela, 174).
+  List<AppDelMezzo> _app = const [];
+
+  Future<void> _cercaApp() async {
+    final mezzo = _mezzo;
+    final app = await _servizi.mappeDelTelefono.appPer(mezzo);
+    if (mounted && mezzo == _mezzo) setState(() => _app = app);
+  }
+
+  /// Apre l'app del mezzo; con più app, chiede quale.
+  Future<void> _apriApp() async {
+    Future<void> apri(AppDelMezzo app) async {
+      final aperta = await _servizi.mappeDelTelefono.apri(app);
+      if (!mounted) return;
+      if (!aperta) {
+        mostraMessaggio(context, '${app.nome} non si è aperta.', errore: true);
+        return;
+      }
+      // `app_del_mezzo_aperta` (07): quale mezzo e quale app, mai dove.
+      await _servizi.misurazione.registra(Eventi.appDelMezzoAperta, {
+        'viaggio_id': widget.viaggio.id,
+        'mezzo': _mezzo.codice,
+        'app': app.nome,
+      });
+      unawaited(_servizi.misurazione.invia());
+    }
+
+    if (_app.length == 1) return apri(_app.single);
+    await scegliAzione(context, [
+      for (final app in _app) AzioneMenu(app.nome, () => unawaited(apri(app))),
+    ]);
+  }
 
   @override
   void didChangeDependencies() {
@@ -152,37 +200,72 @@ class _SchermataNavigazioneState extends State<SchermataNavigazione> {
   }
 
   Future<void> _avvia() async {
-    final guida = _servizi.guida;
-    final pronta = await guida.prepara();
-    if (!mounted) return;
-    if (pronta != EsitoGuida.ok) return _ferma(messaggioDellaGuida(pronta));
     _ascolti.add(
-      _servizi.posizione.segui().listen((p) {
-        if (mounted) setState(() => _qui = p);
-      }, onError: (Object _) {}),
+      _servizi.posizione.segui().listen(_siMuove, onError: (Object _) {}),
     );
     _ascolti.add(
       _servizi.posizione.direzione().listen((g) {
         if (mounted) setState(() => _verso = g);
       }, onError: (Object _) {}),
     );
-    _voce = await _preferenza(_servizi.db, _chiaveVoce);
-    _inclinata = await _preferenza(_servizi.db, _chiave3D);
-    // La guida la tiene come la persona l'ha lasciata, dall'inizio.
-    await guida.voce(accesa: _voce);
+    unawaited(_cercaApp());
+    if (_coiMezzi) return _partiCoiMezzi();
+    await _avviaGuida();
+  }
+
+  /// La posizione nuova: il puntino, e coi mezzi il passo di adesso, la
+  /// mappa che segue, l'arrivo.
+  void _siMuove(Coordinate p) {
     if (!mounted) return;
-    _ascolti
-      ..add(
-        guida.rimasto.listen((r) {
-          if (mounted) setState(() => _rimasto = r);
-        }),
-      )
-      ..add(
-        guida.indicazioni.listen((i) {
-          if (mounted) setState(() => _indicazione = i);
-        }),
-      )
-      ..add(guida.arrivo.listen((_) => _arrivato()));
+    final percorso = _percorso;
+    setState(() {
+      _qui = p;
+      if (_coiMezzi && percorso != null) {
+        _passo = passoDiAdesso(percorso.passi, p, almeno: _passo);
+      }
+    });
+    if (_coiMezzi && percorso != null) {
+      if (_segue) unawaited(_mappa?.vai(p, _zoomMezzi));
+      if (distanzaInMetri(p, _posto) < _vicinoAllaTappa) _arrivato();
+    }
+  }
+
+  static const _zoomMezzi = 16.0;
+
+  /// Coi mezzi, quanto vicino alla tappa si è arrivati.
+  static const _vicinoAllaTappa = 40.0;
+
+  /// La guida di Google, a piedi, in bici, in auto: le condizioni, la
+  /// sessione, poi la strada.
+  Future<void> _avviaGuida() async {
+    final guida = _servizi.guida;
+    if (!_guidaPronta) {
+      final pronta = await guida.prepara();
+      if (!mounted) return;
+      if (pronta != EsitoGuida.ok) return _ferma(messaggioDellaGuida(pronta));
+      _voce = await _preferenza(_servizi.db, _chiaveVoce);
+      _inclinata = await _preferenza(_servizi.db, _chiave3D);
+      // La guida la tiene come la persona l'ha lasciata, dall'inizio.
+      await guida.voce(accesa: _voce);
+      if (!mounted) return;
+      _ascolti
+        ..add(
+          guida.rimasto.listen((r) {
+            if (mounted && !_coiMezzi) setState(() => _rimasto = r);
+          }),
+        )
+        ..add(
+          guida.indicazioni.listen((i) {
+            if (mounted && !_coiMezzi) setState(() => _indicazione = i);
+          }),
+        )
+        ..add(
+          guida.arrivo.listen((_) {
+            if (!_coiMezzi) _arrivato();
+          }),
+        );
+      _guidaPronta = true;
+    }
     setState(() {
       _sessione = true;
       _fase = _Fase.parto;
@@ -209,6 +292,65 @@ class _SchermataNavigazioneState extends State<SchermataNavigazione> {
     unawaited(_tornaDoveSei());
   }
 
+  /// Coi mezzi pubblici: il percorso di Google da dove si è (a Google
+  /// arrotondato a circa cento metri), che si conta sul tetto come una
+  /// guida; poi la mappa segue la persona e il passo di adesso si accende.
+  Future<void> _partiCoiMezzi() async {
+    setState(() {
+      _fase = _Fase.parto;
+      _percorso = null;
+      _passo = 0;
+    });
+    final qui = _qui ?? await _servizi.posizione.qui();
+    if (!mounted) return;
+    if (qui == null) {
+      unawaited(_registraMezzi('senza_posizione'));
+      return _ferma('Il telefono non sa dove sei.');
+    }
+    try {
+      final percorso = await _servizi.mappe.mezzi(
+        viaggioId: widget.viaggio.id,
+        // Circa cento metri: quanto basta per la fermata, e non di più.
+        da: arrotondataACento(qui),
+        a: _posto,
+        placeId: widget.tappa.placeId,
+      );
+      if (!mounted) return;
+      if (percorso == null) {
+        unawaited(_registraMezzi('nessuno'));
+        return _ferma('Google non trova un percorso con i mezzi, adesso.');
+      }
+      setState(() {
+        _percorso = percorso;
+        _qui = qui;
+        _passo = passoDiAdesso(percorso.passi, qui);
+        _fase = _Fase.guida;
+        _segue = true;
+      });
+      unawaited(_registraMezzi('ok'));
+    } on ErroreTrolley catch (e) {
+      unawaited(
+        _registraMezzi(
+          e.codice == CodiciServer.tettoMappe ? 'tetto' : 'errore',
+        ),
+      );
+      _ferma(e.messaggio);
+    }
+  }
+
+  /// `percorso_coi_mezzi` (07): da dove, com'è andata, quanti passi e
+  /// cambi. Mai dove, mai quali linee.
+  Future<void> _registraMezzi(String esito) async {
+    final p = _percorso;
+    await _servizi.misurazione.registra(Eventi.percorsoCoiMezzi, {
+      'viaggio_id': widget.viaggio.id,
+      'da': _daDoveMezzi.name,
+      'esito': esito,
+      if (p != null) ...{'passi': p.passi.length, 'cambi': p.cambi},
+    });
+    unawaited(_servizi.misurazione.invia());
+  }
+
   /// La tappa com'è adesso nella copia: dopo aver cambiato il mezzo ha una
   /// versione nuova, e segnarla con quella di prima sarebbe un conflitto.
   Future<Tappa> _tappaAdesso() async {
@@ -218,8 +360,8 @@ class _SchermataNavigazioneState extends State<SchermataNavigazione> {
   }
 
   /// «Come ci vai?» dalla guida (tela, 172): il mezzo nuovo si scrive nella
-  /// tappa, per tutti, e la strada si ricalcola. Con i mezzi pubblici, che
-  /// la guida non ha, si apre Google Maps e la guida si chiude.
+  /// tappa, per tutti, e la strada si ricalcola. Coi mezzi pubblici, che la
+  /// guida di Google non ha, la stessa schermata segue i passi.
   Future<void> _cambiaMezzo() async {
     final qui = _qui;
     final scelto = await apriFoglio<Mezzo>(
@@ -250,17 +392,33 @@ class _SchermataNavigazioneState extends State<SchermataNavigazione> {
         );
       }
       if (!scelto.guidabile) {
-        // Con i mezzi, al posto della guida il percorso a passi (tela, 164).
-        await Navigator.of(context, rootNavigator: true).pushReplacement(
-          rottaAPienoSchermo<void>(
-            SchermataMezzi(
-              viaggio: widget.viaggio,
-              tappa: tappa,
-              numero: widget.numero,
-              da: DaDoveMezzi.guida,
-            ),
-          ),
-        );
+        // Coi mezzi la guida di Google si ferma: la stessa schermata segue
+        // i passi (tela, 164).
+        await _servizi.guida.ferma();
+        if (!mounted) return;
+        setState(() {
+          _mezzo = scelto;
+          _daDoveMezzi = DaDoveMezzi.guida;
+          _sessione = false;
+          _vistaPronta = Completer<ControlloGuida>();
+          _app = const [];
+          _rimasto = null;
+          _indicazione = null;
+          _errore = null;
+        });
+        await _partiCoiMezzi();
+        return;
+      }
+      if (_coiMezzi || _fase == _Fase.ferma) {
+        // Dai mezzi alla guida: la mappa della guida torna, e si parte.
+        setState(() {
+          _mezzo = scelto;
+          _percorso = null;
+          _mappa = null;
+          _errore = null;
+        });
+        unawaited(_cercaApp());
+        await _avviaGuida();
         return;
       }
       // Una strada nuova è una destinazione nuova: si conta sul tetto.
@@ -283,9 +441,11 @@ class _SchermataNavigazioneState extends State<SchermataNavigazione> {
       }
       setState(() {
         _mezzo = scelto;
+        _app = const [];
         _rimasto = null;
         _indicazione = null;
       });
+      unawaited(_cercaApp());
     } finally {
       if (mounted) setState(() => _cambio = false);
     }
@@ -308,6 +468,11 @@ class _SchermataNavigazioneState extends State<SchermataNavigazione> {
 
   Future<void> _tornaDoveSei() async {
     setState(() => _segue = true);
+    if (_coiMezzi) {
+      final qui = _qui;
+      if (qui != null) await _mappa?.vai(qui, _zoomMezzi);
+      return;
+    }
     final controllo = await _vistaPronta.future;
     await controllo.seguimi();
   }
@@ -369,6 +534,105 @@ class _SchermataNavigazioneState extends State<SchermataNavigazione> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  /// «Tutti i passi» (tela, 176): il percorso intero in un foglio, che
+  /// copre la mappa.
+  Future<void> _apriIPassi() async {
+    final p = _percorso;
+    if (p == null) return;
+    await _servizi.misurazione.registra(Eventi.passiDeiMezziAperti, {
+      'viaggio_id': widget.viaggio.id,
+      'passi': p.passi.length,
+      'cambi': p.cambi,
+    });
+    unawaited(_servizi.misurazione.invia());
+    if (!mounted) return;
+    await apriFoglio<void>(
+      context,
+      FoglioDeiPassi(
+        percorso: p,
+        adesso: widget.orologio(),
+        passo: _passo,
+        numero: widget.numero,
+        tappa: widget.tappa.titolo,
+        attribuzione: _servizi.mappe.attribuzioneRicerca,
+      ),
+    );
+  }
+
+  /// Coi mezzi, quanto manca: fino all'ora d'arrivo del percorso.
+  Rimasto? _rimastoCoiMezzi() {
+    final p = _percorso;
+    if (p == null) return null;
+    final adesso = widget.orologio();
+    final arrivo = p.arrivo(adesso);
+    return Rimasto(
+      metri: 0,
+      tempo: arrivo.isAfter(adesso) ? arrivo.difference(adesso) : Duration.zero,
+    );
+  }
+
+  /// Coi mezzi, la mappa di Google al posto di quella della guida: la
+  /// linea del percorso, i cambi di mezzo (tela, 164), la tappa, il
+  /// puntino. La segue la persona finché non la si tocca.
+  Widget _mappaDeiMezzi(MediaQueryData mq, PercorsoMezzi p) {
+    final qui = _qui;
+    return _servizi.mappe.mappa(
+      context,
+      viaggioId: widget.viaggio.id,
+      segni: [
+        for (final (i, c) in cambiDiMezzo(p.passi).indexed)
+          SegnoMappa(
+            id: 'cambio-$i',
+            posto: c.posto,
+            lato: SegnoCambio.lato,
+            aspetto: SegnoCambio.aspetto(c),
+            disegno: SegnoCambio(cambio: c),
+          ),
+        SegnoMappa(
+          id: 'tappa',
+          posto: _posto,
+          lato: latoImmagineSegno,
+          aspetto: 'guida|${widget.numero}',
+          disegno: SegnoSullaMappa(
+            numero: widget.numero,
+            segno: SegnoTappa.prossima,
+            etichetta: '${widget.numero}, ${widget.tappa.titolo}',
+            onTap: () {},
+          ),
+        ),
+        if (qui != null)
+          SegnoMappa(
+            id: 'qui',
+            posto: qui,
+            lato: PuntinoPosizione.lato,
+            aspetto: 'qui',
+            sopra: true,
+            disegno: const PuntinoPosizione(),
+          ),
+      ],
+      linee: [
+        if (p.linea.isNotEmpty)
+          LineaMappa(id: 'mezzi', punti: p.linea, colore: Colori.cobalto),
+      ],
+      centro: qui ?? _posto,
+      zoom: _zoomMezzi,
+      margini: EdgeInsets.fromLTRB(
+        latoPerIlLogo(mq.size.width),
+        0,
+        latoPerIlLogo(mq.size.width),
+        0,
+      ),
+      onPronta: (c) {
+        _mappa = c;
+        final qui = _qui;
+        if (qui != null) unawaited(c.vai(qui, _zoomMezzi));
+      },
+      onTocca: () {
+        if (_segue) setState(() => _segue = false);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
@@ -383,7 +647,9 @@ class _SchermataNavigazioneState extends State<SchermataNavigazione> {
       backgroundColor: const Color(0xFFE7EAF0),
       body: Stack(
         children: [
-          if (_sessione)
+          if (_coiMezzi && _percorso != null)
+            Positioned.fill(child: _mappaDeiMezzi(mq, _percorso!))
+          else if (_sessione)
             Positioned.fill(
               child: _servizi.guida.vista(
                 centro: _posto,
@@ -436,13 +702,24 @@ class _SchermataNavigazioneState extends State<SchermataNavigazione> {
               },
               child: _Intestazione(
                 titolo: widget.tappa.titolo,
+                mezzo: _mezzo,
                 fase: _fase,
                 errore: _errore,
                 indicazione: _indicazione,
+                passo: switch (_percorso) {
+                  final p? when _coiMezzi && _passo < p.passi.length =>
+                    indicazioneDelPasso(
+                      p.passi[_passo],
+                      adesso: widget.orologio(),
+                      tappa: widget.tappa.titolo,
+                    ),
+                  _ => null,
+                },
+                onPassi: _coiMezzi && _percorso != null ? _apriIPassi : null,
               ),
             ),
           ),
-          if (_fase == _Fase.guida)
+          if (_fase == _Fase.guida && !_coiMezzi)
             Positioned(
               right: 20,
               top: mq.padding.top + 4 + _altoSopra + 12,
@@ -454,7 +731,7 @@ class _SchermataNavigazioneState extends State<SchermataNavigazione> {
                 onPressed: _cambiaVoce,
               ),
             ),
-          if (_fase == _Fase.guida)
+          if (_fase == _Fase.guida && !_coiMezzi)
             Positioned(
               right: 20,
               top: mq.padding.top + 4 + _altoSopra + 12 + 44 + 12,
@@ -466,7 +743,7 @@ class _SchermataNavigazioneState extends State<SchermataNavigazione> {
                 onPressed: _cambiaVista,
               ),
             ),
-          if (_sessione && !_segue)
+          if ((_sessione || (_coiMezzi && _percorso != null)) && !_segue)
             Positioned(
               right: 20,
               bottom: inBasso + _alto + 16,
@@ -487,10 +764,15 @@ class _SchermataNavigazioneState extends State<SchermataNavigazione> {
               child: _QuantoManca(
                 numero: widget.numero,
                 tappa: widget.tappa,
-                rimasto: _rimasto,
+                rimasto: _coiMezzi ? _rimastoCoiMezzi() : _rimasto,
                 adesso: widget.orologio(),
                 mezzo: _mezzo,
-                onMezzo: _fase == _Fase.guida && !_cambio ? _cambiaMezzo : null,
+                app: _app,
+                onApp: _apriApp,
+                onMezzo:
+                    (_fase == _Fase.guida || _fase == _Fase.ferma) && !_cambio
+                    ? _cambiaMezzo
+                    : null,
                 onFine: () => Navigator.of(context).pop(),
                 onGoogleMaps: _aGoogleMaps,
               ),
@@ -536,20 +818,33 @@ String messaggioDellaGuida(EsitoGuida esito) => switch (esito) {
 class _Intestazione extends StatelessWidget {
   const _Intestazione({
     required this.titolo,
+    required this.mezzo,
     required this.fase,
     required this.errore,
     required this.indicazione,
+    this.passo,
+    this.onPassi,
   });
 
   final String titolo;
+  final Mezzo mezzo;
   final _Fase fase;
   final String? errore;
   final Indicazione? indicazione;
 
+  /// Coi mezzi, il passo di adesso (tela, 164).
+  final ({IconData icona, String grande, String sotto})? passo;
+
+  /// Coi mezzi, «Tutti i passi» (tela, 176).
+  final VoidCallback? onPassi;
+
   @override
   Widget build(BuildContext context) {
     final i = indicazione;
+    final p = passo;
+    final come = '${conMaiuscola(mezzoInFrase(mezzo))} fino a $titolo.';
     final (IconData simbolo, String grande, String sotto) = switch (fase) {
+      _Fase.guida when p != null => (p.icona, p.grande, p.sotto),
       _Fase.ferma => (
         Icons.wrong_location_outlined,
         'Niente strada',
@@ -558,17 +853,17 @@ class _Intestazione extends StatelessWidget {
       _Fase.preparo => (
         Icons.location_searching_rounded,
         'Preparo la guida…',
-        'A piedi fino a $titolo.',
+        come,
       ),
       _Fase.parto => (
         Icons.alt_route_rounded,
-        'Cerco la strada…',
-        'A piedi fino a $titolo.',
+        mezzo == Mezzo.mezzi ? 'Cerco il percorso…' : 'Cerco la strada…',
+        come,
       ),
       _Fase.guida when i == null => (
         Icons.navigation_rounded,
         'Si parte',
-        'A piedi fino a $titolo.',
+        come,
       ),
       _Fase.guida when i!.ricalcolo => (
         Icons.alt_route_rounded,
@@ -583,55 +878,100 @@ class _Intestazione extends StatelessWidget {
             : i.testo,
       ),
     };
-    return Semantics(
+    final passi = fase == _Fase.guida && p != null ? onPassi : null;
+    final riga = Semantics(
       liveRegion: true,
       label: '$grande, $sotto',
       excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-        decoration: BoxDecoration(
-          color: Colori.inchiostro,
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: Row(
-          children: [
-            Icon(simbolo, size: 40, color: Colori.bianco),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (grande.isNotEmpty)
-                    AnimatedSwitcher(
-                      duration: movimentoRidotto(context)
-                          ? Duration.zero
-                          : Ritmo.breve,
-                      child: Text(
-                        grande,
-                        key: ValueKey(grande),
-                        style: Testi.titoli(
-                          26,
-                          altezza: 1.1,
-                        ).copyWith(color: Colori.bianco),
-                      ),
+      child: Row(
+        children: [
+          Icon(simbolo, size: 40, color: Colori.bianco),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (grande.isNotEmpty)
+                  AnimatedSwitcher(
+                    duration: movimentoRidotto(context)
+                        ? Duration.zero
+                        : Ritmo.breve,
+                    child: Text(
+                      grande,
+                      key: ValueKey(grande),
+                      style: Testi.titoli(
+                        26,
+                        altezza: 1.1,
+                      ).copyWith(color: Colori.bianco),
                     ),
-                  if (grande.isNotEmpty && sotto.isNotEmpty)
-                    const SizedBox(height: 2),
-                  if (sotto.isNotEmpty)
-                    Text(
-                      sotto,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: Testi.corpo.copyWith(
-                        color: Colori.bianco.withValues(alpha: 0.85),
-                        height: 1.3,
-                      ),
+                  ),
+                if (grande.isNotEmpty && sotto.isNotEmpty)
+                  const SizedBox(height: 2),
+                if (sotto.isNotEmpty)
+                  Text(
+                    sotto,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: Testi.corpo.copyWith(
+                      color: Colori.bianco.withValues(alpha: 0.85),
+                      height: 1.3,
                     ),
-                ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      decoration: BoxDecoration(
+        color: Colori.inchiostro,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          riga,
+          if (passi != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 54, top: 10),
+              child: Premibile(
+                onTap: passi,
+                etichetta: 'Tutti i passi',
+                child: ExcludeSemantics(
+                  child: Container(
+                    height: 32,
+                    padding: const EdgeInsets.only(left: 10, right: 12),
+                    decoration: BoxDecoration(
+                      color: Colori.bianco.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.format_list_bulleted_rounded,
+                          size: 16,
+                          color: Colori.bianco,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Tutti i passi',
+                          style: Testi.secondario.copyWith(
+                            color: Colori.bianco,
+                            fontWeight: FontWeight.w700,
+                            height: 1,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -664,6 +1004,8 @@ class _QuantoManca extends StatelessWidget {
     required this.adesso,
     required this.mezzo,
     required this.onMezzo,
+    this.app = const [],
+    this.onApp,
     required this.onFine,
     required this.onGoogleMaps,
   });
@@ -676,6 +1018,10 @@ class _QuantoManca extends StatelessWidget {
   /// Il mezzo con cui si guida: toccato, si cambia (tela, 171).
   final Mezzo mezzo;
   final VoidCallback? onMezzo;
+
+  /// Le app del mezzo sul telefono, e il tasto che le apre (tela, 174).
+  final List<AppDelMezzo> app;
+  final VoidCallback? onApp;
   final VoidCallback onFine;
   final VoidCallback onGoogleMaps;
 
@@ -745,7 +1091,16 @@ class _QuantoManca extends StatelessWidget {
               _MezzoDellaGuida(mezzo: mezzo, onTap: onMezzo),
             ],
           ),
-          const SizedBox(height: 14),
+          if (app.isNotEmpty && onApp != null) ...[
+            const SizedBox(height: 14),
+            PulsanteGrande(
+              etichetta: _testoApp(mezzo, app),
+              icona: iconaMezzo(mezzo),
+              onPressed: onApp,
+            ),
+            const SizedBox(height: 8),
+          ] else
+            const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
@@ -803,6 +1158,15 @@ class _QuantoManca extends StatelessWidget {
 
   static Duration _orario(DateTime d) =>
       Duration(hours: d.hour, minutes: d.minute);
+
+  /// «Chiama un taxi con Uber», «Prendi un monopattino con Lime»; con più
+  /// app, senza il nome.
+  static String _testoApp(Mezzo mezzo, List<AppDelMezzo> app) {
+    final cosa = mezzo == Mezzo.taxi
+        ? 'Chiama un taxi'
+        : 'Prendi un monopattino';
+    return app.length == 1 ? '$cosa con ${app.single.nome}' : cosa;
+  }
 }
 
 /// Il mezzo della guida, nella scheda in basso (tela, 171): toccato apre

@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:trolley/aspetto/elementi.dart';
 import 'package:trolley/aspetto/pagina.dart';
 import 'package:trolley/dati/errori.dart';
+import 'package:trolley/dominio/tragitti.dart';
+import 'package:trolley/dati/mappe.dart';
 import 'package:trolley/dominio/calendario.dart';
 import 'package:trolley/schermate/giornata.dart';
 import 'package:trolley/schermate/tappa.dart';
@@ -326,5 +328,55 @@ void main() {
     expect(salva.onPressed, isNull);
     expect(find.text(motivoSenzaRete), findsWidgets);
     expect(tappa('pranzo')['mezzo'], isNull);
+  });
+
+  testWidgets('«Chiedi a Google»: il tempo vero col mezzo scelto, finché il '
+      'foglio è aperto (tela, 173)', (tester) async {
+    ambiente.mappe.tempoDiGoogle = const TempoDiGoogle(
+      durata: Duration(minutes: 13),
+      metri: 1100,
+    );
+    await foglio(tester, id: 'pranzo');
+    // Senza un mezzo scelto non c'è niente da chiedere.
+    expect(find.text('Chiedi a Google quanto ci vuole'), findsNothing);
+
+    await tocca(tester, mezzo('a_piedi'));
+    await tocca(tester, find.text('Chiedi a Google quanto ci vuole'));
+    await aspetta(tester);
+
+    expect(find.text('A piedi, 13 min · 1,1 km'), findsOneWidget);
+    expect(find.text('Google Maps'), findsOneWidget);
+    final chiesto = ambiente.mappe.tragittiChiesti.single;
+    expect(chiesto.mezzo, Mezzo.aPiedi);
+    expect(chiesto.da, (lat: 41.14573, lon: -8.61398));
+    final evento = (await ambiente.eventi(tester))
+        .where((e) => e.nome == 'tragitto_chiesto')
+        .single;
+    expect(jsonDecode(evento.proprieta), {
+      'viaggio_id': 'v',
+      'mezzo': 'a_piedi',
+      'esito': 'ok',
+      'ci_sta': true,
+      'stima': 'giusta',
+    });
+
+    // Cambiato il mezzo, il tempo di prima non vale più.
+    await tocca(tester, mezzo('bici'));
+    expect(find.text('A piedi, 13 min · 1,1 km'), findsNothing);
+    expect(find.text('Chiedi a Google quanto ci vuole'), findsOneWidget);
+  });
+
+  testWidgets('senza rete Google non si chiede, e lo si dice', (tester) async {
+    await foglio(tester, id: 'ponte');
+    ambiente.rete.disponibile = false;
+    await tester.pumpAndSettle();
+    final chiedi = tester.widget<PulsanteGrande>(
+      find.ancestor(
+        of: find.text('Chiedi a Google quanto ci vuole'),
+        matching: find.byType(PulsanteGrande),
+      ),
+    );
+    expect(chiedi.onPressed, isNull);
+    expect(chiedi.motivo, motivoSenzaRete);
   });
 }

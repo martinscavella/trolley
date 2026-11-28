@@ -333,6 +333,37 @@ void main() {
       expect(m.consumo.mezzi, 1);
     });
 
+    test('il tragitto: dai posti delle due tappe, col mezzo; si legge '
+        'durata e distanza', () async {
+      risponde = (_) => http.Response(
+        jsonEncode({
+          'routes': [
+            {'duration': '780s', 'distanceMeters': 1100},
+          ],
+        }),
+        200,
+      );
+      final m = mappe();
+      final tempo = await m.tragitto(
+        viaggioId: 'porto',
+        da: (lat: 41.1457, lon: -8.6140),
+        a: (lat: 41.1490, lon: -8.6058),
+        placeIdA: 'ChIJ-bolhao',
+        mezzo: Mezzo.taxi,
+      );
+      expect(chieste.single.url.path, '/functions/v1/mappe/tragitto');
+      expect(parametri(chieste.single), {
+        'da': {'lat': 41.1457, 'lon': -8.6140},
+        'a': {'lat': 41.1490, 'lon': -8.6058},
+        'posto_a': 'ChIJ-bolhao',
+        'mezzo': 'taxi',
+      });
+      expect(tempo!.durata, const Duration(minutes: 13));
+      expect(tempo.metri, 1100);
+      expect(m.consumo.tragitti, 1);
+      expect(tempoDaGoogle({}), isNull);
+    });
+
     test('i mezzi, senza un percorso: niente', () async {
       risponde = (_) => http.Response('{}', 200);
       expect(
@@ -480,6 +511,7 @@ void main() {
       'schede': 1,
       'destinazioni': 2,
       'mezzi': 1,
+      'tragitti': 0,
       'fermati': 0,
     });
     expect((prima - prima).nullo, isTrue);

@@ -30,6 +30,7 @@ import 'package:http/http.dart' as http;
 import '../dominio/apertura.dart';
 import '../dominio/mappa.dart';
 import '../dominio/mezzi_pubblici.dart';
+import '../dominio/tragitti.dart';
 import 'errori.dart';
 import 'mappa_google.dart';
 
@@ -213,6 +214,7 @@ class ConsumoMappe {
     this.schede = 0,
     this.destinazioni = 0,
     this.mezzi = 0,
+    this.tragitti = 0,
     this.fermati = 0,
   });
 
@@ -231,6 +233,9 @@ class ConsumoMappe {
 
   /// I percorsi con i mezzi pubblici chiesti a Google (Routes API).
   final int mezzi;
+
+  /// I tempi veri chiesti a Google dal foglio della tappa (Routes API).
+  final int tragitti;
   final int fermati;
 
   bool get nullo =>
@@ -239,6 +244,7 @@ class ConsumoMappe {
       schede == 0 &&
       destinazioni == 0 &&
       mezzi == 0 &&
+      tragitti == 0 &&
       fermati == 0;
 
   ConsumoMappe operator -(ConsumoMappe prima) => ConsumoMappe(
@@ -247,6 +253,7 @@ class ConsumoMappe {
     schede: schede - prima.schede,
     destinazioni: destinazioni - prima.destinazioni,
     mezzi: mezzi - prima.mezzi,
+    tragitti: tragitti - prima.tragitti,
     fermati: fermati - prima.fermati,
   );
 
@@ -257,6 +264,7 @@ class ConsumoMappe {
     'schede': schede,
     'destinazioni': destinazioni,
     'mezzi': mezzi,
+    'tragitti': tragitti,
     'fermati': fermati,
   };
 }
@@ -336,6 +344,19 @@ abstract interface class Mappe {
     String? placeId,
   });
 
+  /// Quanto ci vuole davvero da una tappa all'altra con [mezzo] (CR-07,
+  /// passo 2; tela, 173): dai posti di Google delle due, se li hanno. Si
+  /// mostra e non si tiene. Si conta sul tetto come una guida. `null` se
+  /// Google non trova una strada.
+  Future<TempoDiGoogle?> tragitto({
+    required String viaggioId,
+    required Coordinate da,
+    required Coordinate a,
+    String? placeIdDa,
+    String? placeIdA,
+    required Mezzo mezzo,
+  });
+
   /// Rinnova le coordinate di Google delle tappe del viaggio che le hanno da
   /// più di [giorni] giorni (da 1 a 29), o non le hanno più: Google le lascia
   /// tenere al massimo 30 giorni (ADR-014). Le chiede e le scrive il server,
@@ -412,6 +433,16 @@ class MappeAssenti implements Mappe {
   }) => Future.error(const ErroreTrolley(_nonDisponibili));
 
   @override
+  Future<TempoDiGoogle?> tragitto({
+    required String viaggioId,
+    required Coordinate da,
+    required Coordinate a,
+    String? placeIdDa,
+    String? placeIdA,
+    required Mezzo mezzo,
+  }) => Future.error(const ErroreTrolley(_nonDisponibili));
+
+  @override
   Future<RinnovoCoordinate> rinnovaCoordinate({
     required String viaggioId,
     int giorni = giorniPerRinnovare,
@@ -467,6 +498,7 @@ class MappeGoogle implements Mappe {
   var _schede = 0;
   var _destinazioni = 0;
   var _mezzi = 0;
+  var _tragitti = 0;
   var _fermati = 0;
 
   @override
@@ -479,6 +511,7 @@ class MappeGoogle implements Mappe {
     schede: _schede,
     destinazioni: _destinazioni,
     mezzi: _mezzi,
+    tragitti: _tragitti,
     fermati: _fermati,
   );
 
@@ -614,6 +647,31 @@ class MappeGoogle implements Mappe {
   }
 
   @override
+  Future<TempoDiGoogle?> tragitto({
+    required String viaggioId,
+    required Coordinate da,
+    required Coordinate a,
+    String? placeIdDa,
+    String? placeIdA,
+    required Mezzo mezzo,
+  }) async {
+    final json = await _chiedi(
+      'tragitto',
+      viaggioId,
+      {
+        'da': {'lat': da.lat, 'lon': da.lon},
+        'a': {'lat': a.lat, 'lon': a.lon},
+        if (placeIdDa != null && placeIdDa.isNotEmpty) 'posto_da': placeIdDa,
+        if (placeIdA != null && placeIdA.isNotEmpty) 'posto_a': placeIdA,
+        'mezzo': mezzo.codice,
+      },
+      conta: () => _tragitti++,
+      tetto: _tettoGuide,
+    );
+    return tempoDaGoogle(json);
+  }
+
+  @override
   Future<RinnovoCoordinate> rinnovaCoordinate({
     required String viaggioId,
     int giorni = giorniPerRinnovare,
@@ -669,6 +727,30 @@ class MappeGoogle implements Mappe {
     }
     return corpo;
   }
+}
+
+/// Quanto ci vuole davvero, per Google: durata e distanza.
+class TempoDiGoogle {
+  const TempoDiGoogle({required this.durata, required this.metri});
+
+  final Duration durata;
+  final double metri;
+}
+
+/// Il tempo dalla risposta di Google (`routes.duration`, `distanceMeters`);
+/// `null` se non c'è una strada.
+TempoDiGoogle? tempoDaGoogle(Map<String, dynamic> json) {
+  final rotte = json['routes'];
+  if (rotte is! List || rotte.isEmpty || rotte.first is! Map) return null;
+  final rotta = rotte.first as Map;
+  final durata = rotta['duration'];
+  if (durata is! String || !durata.endsWith('s')) return null;
+  final secondi = double.tryParse(durata.substring(0, durata.length - 1));
+  if (secondi == null) return null;
+  return TempoDiGoogle(
+    durata: Duration(seconds: secondi.round()),
+    metri: (rotta['distanceMeters'] as num?)?.toDouble() ?? 0,
+  );
 }
 
 /// Il rinnovo come lo dice la funzione `mappe`: `{ rinnovate: [{id,

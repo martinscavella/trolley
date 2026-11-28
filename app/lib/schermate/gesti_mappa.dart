@@ -18,7 +18,6 @@ import '../dominio/mappa.dart';
 import '../dominio/tragitti.dart';
 import '../misurazione/misurazione.dart';
 import '../servizi.dart';
-import 'mezzi.dart';
 import 'navigazione.dart';
 import 'permesso_posizione.dart';
 
@@ -117,13 +116,8 @@ Future<void> portamiAllaTappa(
   }
   await apriAPienoSchermo<void>(
     context,
-    coiMezzi
-        ? SchermataMezzi(
-            viaggio: viaggio,
-            tappa: tappa,
-            numero: numero,
-            da: DaDoveMezzi.portami,
-          )
-        : SchermataNavigazione(viaggio: viaggio, tappa: tappa, numero: numero),
+    // Coi mezzi la stessa schermata, che segue i passi al posto della guida
+    // di Google (tela, 164).
+    SchermataNavigazione(viaggio: viaggio, tappa: tappa, numero: numero),
   );
 }

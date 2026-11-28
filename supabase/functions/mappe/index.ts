@@ -23,6 +23,15 @@
 //                                                   coordinate da rinnovare
 //   POST /mappe/mezzi     { viaggio, parametri }  → Google, Routes computeRoutes
 //                                                   con i mezzi pubblici
+//   POST /mappe/tragitto  { viaggio, parametri }  → Google, Routes computeRoutes:
+//                                                   durata e distanza fra due tappe
+//
+// Il tragitto (CR-07, passo 2; tela, 173): quanto ci vuole davvero dalla
+// tappa prima alla tappa, con il mezzo scelto, chiesto dal foglio della
+// tappa con un tocco. Solo durata e distanza (Essentials, senza traffico):
+// tornano al telefono, che le mostra finché il foglio è aperto. Si conta
+// sul tetto come una guida (`percorsi`). Non arriva dove si è: solo i posti
+// delle due tappe.
 //
 // I mezzi (CR-07, passo 3; tela, 164): il percorso a passi da dove si è
 // alla tappa, con i mezzi pubblici, che la guida non ha. Dove si è arriva
@@ -326,6 +335,64 @@ async function mezzi(richiesta: Request): Promise<Response> {
   }
 }
 
+/// Come Google chiama i mezzi: il monopattino come la bici, il taxi come
+/// l'auto.
+const modi: Record<string, string> = {
+  a_piedi: 'WALK',
+  bici: 'BICYCLE',
+  monopattino: 'BICYCLE',
+  auto: 'DRIVE',
+  taxi: 'DRIVE',
+  mezzi: 'TRANSIT',
+};
+
+/// Il tragitto: `{ da: {lat, lon}, a: {lat, lon}, posto_da?, posto_a?,
+/// mezzo }` → durata e distanza di Google.
+async function tragitto(richiesta: Request): Promise<Response> {
+  const corpo = await leggiCorpo(richiesta);
+  if (!corpo) return errore(400, 'corpo');
+  const p = corpo.parametri ?? {};
+  const da = punto(p.da);
+  const a = punto(p.a);
+  const modo = typeof p.mezzo === 'string' ? modi[p.mezzo] : undefined;
+  if (!da || !a || !modo) return errore(400, 'parametri');
+  const postoDa = testo(p.posto_da, 300);
+  const postoA = testo(p.posto_a, 300);
+  for (const posto of [postoDa, postoA]) {
+    if (posto && !/^[A-Za-z0-9_-]+$/.test(posto)) return errore(400, 'parametri');
+  }
+  const no = await consuma(richiesta, corpo.viaggio, 'percorsi');
+  if (no) return no;
+  const dove = (punto: { lat: number; lon: number }, posto?: string) =>
+    posto
+      ? { placeId: posto }
+      : { location: { latLng: { latitude: punto.lat, longitude: punto.lon } } };
+  const chiesta: Record<string, unknown> = {
+    origin: dove(da, postoDa),
+    destination: dove(a, postoA),
+    travelMode: modo,
+    computeAlternativeRoutes: false,
+    languageCode: 'it',
+    units: 'METRIC',
+  };
+  // In auto senza traffico: è Essentials, e il tragitto non è per adesso.
+  if (modo === 'DRIVE') chiesta.routingPreference = 'TRAFFIC_UNAWARE';
+  try {
+    const risposta = await fetch(routes, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-goog-api-key': chiaveGoogle,
+        'x-goog-fieldmask': 'routes.duration,routes.distanceMeters',
+      },
+      body: JSON.stringify(chiesta),
+    });
+    return dalFornitore(risposta, ['content-type']);
+  } catch {
+    return errore(502, 'fornitore');
+  }
+}
+
 // ─── Il rinnovo delle coordinate ────────────────────────────────────────
 
 /// Chiama una funzione del database con l'accesso di chi chiama.
@@ -435,9 +502,9 @@ Deno.serve((richiesta) => {
   const [cosa, ...resto] = parti.slice(parti.indexOf('mappe') + 1);
   const post = richiesta.method === 'POST' && resto.length === 0;
   if (post && cosa === 'guida') return guida(richiesta);
-  if (post && cosa === 'mezzi') {
+  if (post && (cosa === 'mezzi' || cosa === 'tragitto')) {
     if (!chiaveGoogle) return errore(502, 'fornitore');
-    return mezzi(richiesta);
+    return cosa === 'mezzi' ? mezzi(richiesta) : tragitto(richiesta);
   }
   if (post && cosa === 'rinnova') {
     if (!chiaveGoogle) return errore(502, 'fornitore');

@@ -174,4 +174,27 @@ void main() {
       lon: 12.584,
     ));
   });
+
+  group('i cambi di mezzo', () {
+    final p = percorsoDaGoogle(rispostaDiGoogle())!;
+
+    test('dove si sale, dove si cambia linea, dove si scende; non dove si '
+        'parte a piedi', () {
+      final cambi = cambiDiMezzo(p.passi);
+      expect(cambi, hasLength(3));
+      expect((cambi[0].passo as SullaLinea).linea, 'M1');
+      expect(cambi[0].posto, (lat: 55.681, lon: 12.585));
+      expect(cambi[0].cambio, isFalse);
+      expect((cambi[1].passo as SullaLinea).linea, '5C');
+      expect(cambi[1].cambio, isTrue);
+      expect(cambi[2].passo, isA<APiediFino>());
+      expect(cambi[2].cambio, isFalse);
+    });
+
+    test('quanto si aspetta al cambio', () {
+      expect(attesaAlCambio(p.passi, 2), const Duration(minutes: 4));
+      expect(attesaAlCambio(p.passi, 1), isNull);
+      expect(attesaAlCambio(p.passi, 3), isNull);
+    });
+  });
 }

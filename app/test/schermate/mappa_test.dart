@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:trolley/aspetto/elementi.dart';
 import 'package:trolley/aspetto/segni_mappa.dart';
 import 'package:trolley/dati/mappe.dart';
+import 'package:trolley/dati/mappe_del_telefono.dart';
 import 'package:trolley/dati/posizione.dart';
 import 'package:trolley/dominio/calendario.dart';
 import 'package:trolley/dominio/mezzi_pubblici.dart';
@@ -12,7 +13,6 @@ import 'package:trolley/dominio/tragitti.dart';
 import 'package:trolley/dati/guida.dart';
 import 'package:trolley/schermate/giornata.dart';
 import 'package:trolley/schermate/mappa.dart';
-import 'package:trolley/schermate/mezzi.dart';
 import 'package:trolley/schermate/navigazione.dart';
 
 import 'package:trolley/schermate/dettaglio_tappa.dart';
@@ -570,11 +570,15 @@ void main() {
       expect(await statoDi(tester, 'lello'), 'completata');
     });
 
-    testWidgets('con i mezzi la guida lascia il posto al percorso a passi, '
-        'da dove si è arrotondato a circa cento metri (tela, 164)', (
+    Finder intestazione(String testo) => find.textContaining(testo);
+
+    testWidgets('con i mezzi, la stessa schermata della guida: la mappa '
+        'live con la linea e le fermate, il passo di adesso in alto, da '
+        'dove si è arrotondato a circa cento metri (tela, 164)', (
       tester,
     ) async {
-      ambiente.posizione.dove = (lat: 41.14751, lon: -8.61604);
+      // A Copenaghen, come il percorso finto.
+      ambiente.posizione.dove = (lat: 55.68012, lon: 12.58061);
       ambiente.mappe.percorsoMezzi = percorsoDaGoogle(rispostaDiGoogle());
       await portami(tester);
       await tester.tap(find.bySemanticsLabel('A piedi: cambia il mezzo'));
@@ -583,36 +587,84 @@ void main() {
       await tester.tap(find.text('Con i mezzi'));
       await aspetta(tester);
 
-      expect(find.byType(SchermataNavigazione), findsNothing);
-      expect(find.byType(SchermataMezzi), findsOneWidget);
+      // La stessa schermata: la guida di Google si ferma, i passi seguono.
+      expect(find.byType(SchermataNavigazione), findsOneWidget);
+      expect(ambiente.guida.fermate, 1);
+      expect(ambiente.guida.partite, hasLength(1));
       final lello = ambiente.server.tappe.singleWhere(
         (t) => t['id'] == 'lello',
       );
       expect(lello['mezzo'], 'mezzi');
       final chiesto = ambiente.mappe.mezziChiesti.single;
-      expect(chiesto.da, (lat: 41.148, lon: -8.616));
+      expect(chiesto.da, (lat: 55.68, lon: 12.581));
       expect(chiesto.a, (lat: 41.14686, lon: -8.61479));
-      // Una sola guida: quella a piedi dell'inizio.
-      expect(ambiente.guida.partite, hasLength(1));
 
-      expect(find.text('In metro'), findsOneWidget);
-      expect(find.textContaining('un cambio'), findsOneWidget);
-      expect(find.text('A piedi fino a Kongens Nytorv'), findsOneWidget);
-      expect(find.text('Metro M1, direzione Vanløse'), findsOneWidget);
-      expect(find.text('Scendi a Nørreport'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Google Maps'), 100);
-      expect(find.text('A piedi fino a Livraria Lello'), findsOneWidget);
-      expect(await evento(tester, 'percorso_coi_mezzi'), {
+      expect(find.text('4 min'), findsOneWidget);
+      expect(
+        intestazione('A piedi fino a Kongens Nytorv · 300 m'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Con i mezzi: cambia il mezzo'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('arrivi alle'), findsOneWidget);
+      expect(find.text('Apri in Google Maps'), findsOneWidget);
+      // Sulla mappa la linea, i cambi di mezzo (si sale sulla M1, si cambia
+      // sul 5C, si scende e si va a piedi), la tappa e il puntino.
+      expect(ambiente.mappe.linee.single.punti, hasLength(3));
+      expect(find.byKey(const ValueKey('cambio-0')), findsOneWidget);
+      expect(find.byKey(const ValueKey('cambio-2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('cambio-3')), findsNothing);
+      expect(
+        ambiente.mappe.segni.map((s) => s.aspetto),
+        containsAll([
+          'cambio|metro|M1|false',
+          'cambio|bus|5C|true',
+          'cambio|piedi',
+        ]),
+      );
+
+      // «Tutti i passi»: il percorso intero, in un foglio sopra la mappa.
+      await tester.tap(find.bySemanticsLabel('Tutti i passi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fino a Livraria Lello'), findsOneWidget);
+      expect(find.text('Metro M1'), findsOneWidget);
+      expect(find.text('Bus 5C'), findsOneWidget);
+      expect(find.text('Adesso'), findsOneWidget);
+      expect(find.textContaining('dalla metro al bus 5C'), findsOneWidget);
+      expect(find.text('Google Maps'), findsOneWidget);
+      expect((await evento(tester, 'passi_dei_mezzi_aperti')), {
         'viaggio_id': 'v',
-        'da': 'guida',
-        'esito': 'ok',
         'passi': 4,
         'cambi': 1,
       });
+      await tester.tap(find.text('Chiudi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fino a Livraria Lello'), findsNothing);
+      expect(find.byKey(const ValueKey('tappa')), findsOneWidget);
+      expect(find.byKey(const ValueKey('qui')), findsOneWidget);
+      // Né voce né 2D/3D: la guida di Google non c'è.
+      expect(find.bySemanticsLabel('Togli la voce'), findsNothing);
+      // Lo stesso evento può passare due volte dall'invio: il server lo
+      // tiene una (stesso id).
+      expect(
+        (await eventi(tester))
+            .firstWhere((e) => e.$1 == 'percorso_coi_mezzi')
+            .$2,
+        {
+          'viaggio_id': 'v',
+          'da': 'guida',
+          'esito': 'ok',
+          'passi': 4,
+          'cambi': 1,
+        },
+      );
     });
 
-    testWidgets('«Portami» su una tappa con i mezzi apre i passi, non la '
-        'guida; il passo di adesso segue la posizione', (tester) async {
+    testWidgets('«Portami» su una tappa con i mezzi parte coi passi, senza '
+        'la guida di Google; il passo di adesso segue la posizione, e si '
+        'torna a piedi', (tester) async {
       ambiente.posizione.dove = (lat: 55.6801, lon: 12.5805);
       ambiente.mappe.percorsoMezzi = percorsoDaGoogle(rispostaDiGoogle());
       await viaggio(tester);
@@ -623,31 +675,36 @@ void main() {
       await tester.tap(find.text('Portami'));
       await aspetta(tester);
 
-      expect(find.byType(SchermataMezzi), findsOneWidget);
+      expect(find.byType(SchermataNavigazione), findsOneWidget);
+      expect(ambiente.guida.preparazioni, 0);
       expect(ambiente.guida.partite, isEmpty);
-      bool acceso(String testo) =>
-          tester
-              .widget<Semantics>(
-                find.byWidgetPredicate(
-                  (w) =>
-                      w is Semantics &&
-                      (w.properties.label?.startsWith(testo) ?? false),
-                ),
-              )
-              .properties
-              .selected ??
-          false;
-      expect(acceso('A piedi fino a Kongens Nytorv'), isTrue);
+      expect(intestazione('A piedi fino a Kongens Nytorv'), findsOneWidget);
 
       ambiente.posizione.vai((lat: 55.6820, lon: 12.5780));
       await aspetta(tester);
-      expect(acceso('A piedi fino a Kongens Nytorv'), isFalse);
-      expect(acceso('Metro M1, direzione Vanløse'), isTrue);
+      // «Metro M1», o «M1 fra 3 min» se non è ancora partita.
+      expect(find.textContaining(RegExp('Metro M1|M1 fra')), findsOneWidget);
+      expect(
+        intestazione(
+          'Direzione Vanløse · da Kongens Nytorv · 3 fermate · scendi a '
+          'Nørreport',
+        ),
+        findsOneWidget,
+      );
       expect((await evento(tester, 'percorso_coi_mezzi'))['da'], 'portami');
+
+      // A piedi: la guida di Google riparte nella stessa schermata.
+      await tester.tap(find.bySemanticsLabel('Con i mezzi: cambia il mezzo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('A piedi'));
+      await aspetta(tester);
+      expect(ambiente.guida.preparazioni, 1);
+      expect(ambiente.guida.partite.single.mezzo, Mezzo.aPiedi);
+      expect(find.textContaining(RegExp('Metro M1|M1 fra')), findsNothing);
     });
 
-    testWidgets('se Google non trova un percorso lo dice, e resta Google '
-        'Maps', (tester) async {
+    testWidgets('se Google non trova un percorso coi mezzi lo dice, e resta '
+        'Google Maps sui mezzi', (tester) async {
       ambiente.posizione.dove = (lat: 41.1475, lon: -8.6160);
       await viaggio(tester);
       ambiente.server.tappe.singleWhere((t) => t['id'] == 'lello')['mezzo'] =
@@ -657,15 +714,39 @@ void main() {
       await tester.tap(find.text('Portami'));
       await aspetta(tester);
 
-      expect(find.text('Niente percorso.', findRichText: true), findsNothing);
+      expect(find.text('Niente strada'), findsOneWidget);
       expect(
-        find.textContaining('Google non trova un percorso', findRichText: true),
+        intestazione('Google non trova un percorso con i mezzi'),
         findsOneWidget,
       );
       await tester.tap(find.text('Apri in Google Maps'));
       await aspetta(tester);
       expect(ambiente.mappeDelTelefono.aperte.single.mezzo, Mezzo.mezzi);
       expect((await evento(tester, 'percorso_coi_mezzi'))['esito'], 'nessuno');
+    });
+
+    testWidgets('in taxi, il tasto per l\'app del taxi che il telefono ha; '
+        'a piedi no (tela, 174)', (tester) async {
+      ambiente.mappeDelTelefono.app
+        ..add(const AppDelMezzo('Uber', 'uber://'))
+        ..add(const AppDelMezzo('Lime', 'lime://'));
+      await portami(tester);
+      expect(find.textContaining('Chiama un taxi'), findsNothing);
+
+      await tester.tap(find.bySemanticsLabel('A piedi: cambia il mezzo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('In taxi'));
+      await aspetta(tester);
+
+      expect(ambiente.guida.partite.last.mezzo, Mezzo.taxi);
+      await tester.tap(find.text('Chiama un taxi con Uber'));
+      await aspetta(tester);
+      expect(ambiente.mappeDelTelefono.appAperte.single.nome, 'Uber');
+      expect(await evento(tester, 'app_del_mezzo_aperta'), {
+        'viaggio_id': 'v',
+        'mezzo': 'taxi',
+        'app': 'Uber',
+      });
     });
 
     testWidgets('la voce si toglie e si rimette dal pulsante', (tester) async {

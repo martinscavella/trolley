@@ -291,3 +291,58 @@ Veicolo _veicolo(String? tipo) => switch (tipo) {
   'FERRY' => Veicolo.traghetto,
   _ => Veicolo.altro,
 };
+
+/// Un punto del percorso dove si cambia mezzo (tela, 164): si sale su una
+/// linea, si cambia linea, si scende e si va a piedi.
+class CambioDiMezzo {
+  const CambioDiMezzo({
+    required this.posto,
+    required this.passo,
+    this.cambio = false,
+  });
+
+  final Coordinate posto;
+
+  /// Il passo che comincia qui: con cosa si va da qui in poi.
+  final PassoMezzi passo;
+
+  /// Una linea dopo un'altra: un cambio vero, da far vedere di più.
+  final bool cambio;
+}
+
+/// I punti dove si cambia mezzo: l'inizio di ogni passo, meno il primo se è
+/// a piedi (è dove si è).
+List<CambioDiMezzo> cambiDiMezzo(List<PassoMezzi> passi) {
+  final cambi = <CambioDiMezzo>[];
+  var unaLinea = false;
+  for (final (i, p) in passi.indexed) {
+    if (i > 0 || p is SullaLinea) {
+      cambi.add(
+        CambioDiMezzo(
+          posto: p.inizio,
+          passo: p,
+          cambio: p is SullaLinea && unaLinea,
+        ),
+      );
+    }
+    if (p is SullaLinea) unaLinea = true;
+  }
+  return cambi;
+}
+
+/// Quanto si aspetta a un cambio: dall'arrivo di una linea alla partenza
+/// della dopo, con la strada a piedi in mezzo.
+Duration? attesaAlCambio(List<PassoMezzi> passi, int linea) {
+  final dopo = passi[linea];
+  if (dopo is! SullaLinea || dopo.partenza == null) return null;
+  for (var i = linea - 1; i >= 0; i--) {
+    final p = passi[i];
+    if (p is SullaLinea) {
+      final arrivo = p.arrivo;
+      if (arrivo == null) return null;
+      final d = dopo.partenza!.difference(arrivo);
+      return d.isNegative ? Duration.zero : d;
+    }
+  }
+  return null;
+}

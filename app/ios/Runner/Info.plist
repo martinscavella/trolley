@@ -97,5 +97,19 @@
 	</array>
 	<key>UIUserInterfaceStyle</key>
 	<string>Light</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>uber</string>
+		<string>bolt</string>
+		<string>freenow</string>
+		<string>cabify</string>
+		<string>limebike</string>
+		<string>lime</string>
+		<string>ridedott</string>
+		<string>dott</string>
+		<string>dottapp</string>
+		<string>voiapp</string>
+		<string>bird</string>
+	</array>
 </dict>
 </plist>

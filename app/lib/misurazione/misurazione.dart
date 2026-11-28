@@ -122,6 +122,9 @@ abstract final class Eventi {
   /// Mai le tappe, mai dove.
   static const tragittoSistemato = 'tragitto_sistemato';
   static const percorsoCoiMezzi = 'percorso_coi_mezzi';
+  static const tragittoChiesto = 'tragitto_chiesto';
+  static const appDelMezzoAperta = 'app_del_mezzo_aperta';
+  static const passiDeiMezziAperti = 'passi_dei_mezzi_aperti';
 }
 
 class Misurazione {
