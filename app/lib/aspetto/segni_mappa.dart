@@ -302,3 +302,47 @@ class RenderMisuraAltezza extends RenderProxyBox {
     WidgetsBinding.instance.addPostFrameCallback((_) => onAltezza(altezza));
   }
 }
+
+/// Quanto ci vuole da chi guarda alla tappa dopo, a metà della linea
+/// (CR-02; tela, 159): il mezzo e la stima, su una pillola bianca.
+class SegnoTragitto extends StatelessWidget {
+  const SegnoTragitto({super.key, required this.mezzo, required this.testo});
+
+  final IconData mezzo;
+  final String testo;
+
+  static const lato = 96.0;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Container(
+        height: 28,
+        padding: const EdgeInsets.symmetric(horizontal: 9),
+        decoration: BoxDecoration(
+          color: Colori.bianco,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colori.cobalto, width: 2),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(mezzo, size: 15, color: Colori.cobalto),
+            const SizedBox(width: 4),
+            Text(
+              testo,
+              style: TextStyle(
+                fontFamily: Testi.corpo.fontFamily,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: Colori.cobalto,
+                height: 1,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

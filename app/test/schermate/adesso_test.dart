@@ -632,10 +632,7 @@ void main() {
       await aspetta(tester);
 
       expect(find.text('È ORA DI PARTIRE · ALLE 12:00'), findsOneWidget);
-      expect(
-        find.text('30 min a piedi da Livraria Lello'),
-        findsOneWidget,
-      );
+      expect(find.text('30 min a piedi da Livraria Lello'), findsOneWidget);
       expect(ambiente.posizione.seguitaDaLontano, isFalse);
     });
 
@@ -656,9 +653,8 @@ void main() {
 
       final riga = ambiente.server.tappe.singleWhere((t) => t['id'] == 'torre');
       expect(riga['mezzo'], 'bici');
-      final sistemato = (await eventi(
-        tester,
-      )).singleWhere((e) => e.$1 == 'tragitto_sistemato');
+      final sistemato = (await eventi(tester))
+          .singleWhere((e) => e.$1 == 'tragitto_sistemato');
       expect(sistemato.$2, {
         'viaggio_id': 'v',
         'mezzo': 'bici',
@@ -703,16 +699,20 @@ void main() {
       expect(find.text('da Livraria Lello'), findsOneWidget);
       await tester.tap(find.text('Come ci vai?'));
       await aspetta(tester);
-      expect(find.text('A Torre dos Clérigos, da Livraria Lello · 1,5 km '
-          'in linea d\'aria'), findsOneWidget);
+      expect(
+        find.text(
+          'A Torre dos Clérigos, da Livraria Lello · 1,5 km '
+          'in linea d\'aria',
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.text('A piedi').last);
       await aspetta(tester);
 
       final riga = ambiente.server.tappe.singleWhere((t) => t['id'] == 'torre');
       expect(riga['mezzo'], 'a_piedi');
-      final sistemato = (await eventi(
-        tester,
-      )).singleWhere((e) => e.$1 == 'tragitto_sistemato');
+      final sistemato = (await eventi(tester))
+          .singleWhere((e) => e.$1 == 'tragitto_sistemato');
       expect(sistemato.$2['da'], 'adesso');
       expect(sistemato.$2['prima'], 'nessuno');
     });
@@ -729,9 +729,8 @@ void main() {
       await aspetta(tester);
       // Senza rete l'evento aspetta sul telefono (il server finto conta
       // anche le chiamate rifiutate).
-      final partito = (await ambiente.eventi(
-        tester,
-      )).singleWhere((e) => e.nome == 'partito_da_adesso');
+      final partito = (await ambiente.eventi(tester))
+          .singleWhere((e) => e.nome == 'partito_da_adesso');
       expect(jsonDecode(partito.proprieta), {
         'viaggio_id': 'v',
         'mezzo': 'a_piedi',

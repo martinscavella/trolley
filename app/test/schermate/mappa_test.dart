@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trolley/aspetto/elementi.dart';
@@ -10,6 +11,7 @@ import 'package:trolley/dati/posizione.dart';
 import 'package:trolley/dominio/calendario.dart';
 import 'package:trolley/dominio/mezzi_pubblici.dart';
 import 'package:trolley/dominio/tragitti.dart';
+import 'package:trolley/dati/database.dart';
 import 'package:trolley/dati/guida.dart';
 import 'package:trolley/schermate/giornata.dart';
 import 'package:trolley/schermate/mappa.dart';
@@ -347,6 +349,91 @@ void main() {
       expect(segno('lello'), findsNothing);
       // Un viaggio che deve ancora cominciare: niente «prossima» da segnare.
       expect(find.text('Fatta'), findsNothing);
+    });
+  });
+
+  group('dove sei (CR-02, regola 8; tela, 159)', () {
+    // Un po' più a nord di Lello.
+    const qui = (lat: 41.1500, lon: -8.6150);
+
+    Future<void> conLaPosizione(WidgetTester tester, {String? mezzo}) async {
+      await viaggio(tester);
+      if (mezzo != null) {
+        await tester.runAsync(
+          () =>
+              (ambiente.db.update(ambiente.db.tappe)
+                    ..where((t) => t.id.equals('lello')))
+                  .write(TappeCompanion(mezzo: Value(mezzo))),
+        );
+      }
+      await mappa(tester);
+      ambiente.posizione.vai(qui);
+      await aspetta(tester);
+    }
+
+    testWidgets('con la posizione si apre su di te e sulla tappa dopo, con '
+        'il tragitto e quanto ci vuole', (tester) async {
+      await conLaPosizione(tester, mezzo: 'a_piedi');
+
+      expect(find.text('Dove sei'), findsOneWidget);
+      expect(find.text('Viaggio'), findsOneWidget);
+      expect(ambiente.mappe.inquadrature.last, [qui, lello]);
+      final linea = ambiente.mappe.linee.single;
+      expect(linea.id, 'da-qui');
+      expect(linea.punti, [qui, lello]);
+      expect(find.byType(SegnoTragitto), findsOneWidget);
+      expect(find.text('Alle 10:30 · 10 min a piedi da qui'), findsOneWidget);
+      // Le altre tappe di oggi restano, la prossima da segnare anche.
+      expect(find.byType(SegnoSullaMappa), findsNWidgets(3));
+      expect(find.text('Fatta'), findsOneWidget);
+    });
+
+    testWidgets('senza mezzo, la distanza; nessun tempo sulla mappa', (
+      tester,
+    ) async {
+      await conLaPosizione(tester);
+      expect(find.byType(SegnoTragitto), findsNothing);
+      expect(ambiente.mappe.linee.single.id, 'da-qui');
+      expect(find.textContaining(' m da qui'), findsOneWidget);
+    });
+
+    testWidgets('«Oggi» e «Viaggio» allargano, e si misura; ritoccando la '
+        'Mappa si torna su di te', (tester) async {
+      await conLaPosizione(tester, mezzo: 'a_piedi');
+
+      await tester.tap(find.text('Oggi'));
+      await aspetta(tester);
+      expect(ambiente.mappe.inquadrature.last.length, 3);
+      expect(ambiente.mappe.linee.map((l) => l.id), isNot(contains('da-qui')));
+      expect(find.text('Prossima · 10:30 · Visita · 1 h'), findsOneWidget);
+
+      await tester.tap(find.text('Viaggio'));
+      await aspetta(tester);
+      expect(find.byType(SegnoSullaMappa), findsNWidgets(4));
+
+      final scelte = [
+        for (final e in await eventi(tester))
+          if (e.$1 == 'vista_mappa_scelta') e.$2,
+      ];
+      expect(scelte, [
+        {'viaggio_id': 'v', 'vista': 'giorno', 'da': 'dove_sei'},
+        {'viaggio_id': 'v', 'vista': 'viaggio', 'da': 'giorno'},
+      ]);
+
+      await tester.tap(find.text('Dove sei'));
+      await aspetta(tester);
+      expect(ambiente.mappe.inquadrature.last, [qui, lello]);
+    });
+
+    testWidgets('prima del viaggio niente «Dove sei»: il giorno come prima', (
+      tester,
+    ) async {
+      await viaggio(tester, inizio: 30);
+      await mappa(tester);
+      ambiente.posizione.vai(qui);
+      await aspetta(tester);
+      expect(find.text('Dove sei'), findsNothing);
+      expect(find.text('Tutto il viaggio'), findsOneWidget);
     });
   });
 

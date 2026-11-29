@@ -200,12 +200,9 @@ class _SchermataAdessoState extends State<SchermataAdesso>
     final posizione = Servizi.of(context).posizione;
     if (await posizione.permesso() != PermessoPosizione.concesso) return;
     if (_daLontano != null || !mounted) return;
-    _daLontano = posizione.seguiDaLontano().listen(
-      (p) {
-        if (mounted) setState(() => _qui = p);
-      },
-      onError: (Object _) {},
-    );
+    _daLontano = posizione.seguiDaLontano().listen((p) {
+      if (mounted) setState(() => _qui = p);
+    }, onError: (Object _) {});
   }
 
   @override
@@ -915,12 +912,7 @@ class _TappaDiAdesso extends StatelessWidget {
           // Senza mezzo: «Come ci vai?» (tela, 180).
           if (daPartire && p.mezzo == null) ...[
             const SizedBox(height: 10),
-            _ComeCiVai(
-              viaggio: viaggio,
-              tappa: tappa,
-              da: da,
-              metri: p.metri,
-            ),
+            _ComeCiVai(viaggio: viaggio, tappa: tappa, da: da, metri: p.metri),
           ],
           if (piuVeloce != null) ...[
             const SizedBox(height: 14),
@@ -1045,7 +1037,12 @@ class _ComeCiVai extends StatelessWidget {
   Future<void> _scegli(BuildContext context) async {
     final scelto = await apriFoglio<Mezzo>(
       context,
-      FoglioMezzoDellaGuida(a: tappa.titolo, scelto: null, metri: metri, da: da),
+      FoglioMezzoDellaGuida(
+        a: tappa.titolo,
+        scelto: null,
+        metri: metri,
+        da: da,
+      ),
     );
     if (scelto == null || !context.mounted) return;
     final servizi = Servizi.of(context);
@@ -1073,10 +1070,7 @@ class _ComeCiVai extends StatelessWidget {
           onTap: rete ? () => _scegli(context) : null,
         ),
         Text(
-          [
-            ?da,
-            if (!rete) 'senza rete non si sceglie',
-          ].join(' · '),
+          [?da, if (!rete) 'senza rete non si sceglie'].join(' · '),
           style: Testi.didascalia.copyWith(
             color: Colori.bianco.withValues(alpha: 0.85),
           ),
@@ -1136,11 +1130,13 @@ class _PiuVeloce extends StatelessWidget {
                 TextSpan(
                   children: [
                     TextSpan(
-                      text: '${nomeMezzo(partenza.mezzo!)} arrivi alle '
+                      text:
+                          '${nomeMezzo(partenza.mezzo!)} arrivi alle '
                           '${ora(arrivo)}.\n',
                     ),
                     TextSpan(
-                      text: '${nomeMezzo(mezzo)} ci sei alle '
+                      text:
+                          '${nomeMezzo(mezzo)} ci sei alle '
                           '${ora(conQuesto)}.',
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),

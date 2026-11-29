@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../aspetto/barra.dart';
 import '../aspetto/elementi.dart';
 import '../aspetto/formati.dart';
+import '../aspetto/mezzi.dart';
 import '../aspetto/movimento.dart';
 import '../aspetto/pagina.dart';
 import '../aspetto/piattaforma.dart';
@@ -40,7 +41,8 @@ import 'permesso_posizione.dart';
 /// La mappa ha bisogno della rete e del fornitore (ADR-006). Senza, restano
 /// gli indirizzi delle tappe, da aprire nelle Mappe del telefono (regola 6).
 /// La posizione della persona si vede solo mentre il viaggio è in corso, e
-/// solo con il suo permesso (regola 3).
+/// solo con il suo permesso (regola 3). Allora la mappa si apre su chi la
+/// guarda e sulla tappa dopo, con il tragitto (CR-02; regola 8; tela, 159).
 class SchermataMappa extends StatefulWidget {
   const SchermataMappa({
     super.key,
@@ -99,7 +101,10 @@ class _SchermataMappaState extends State<SchermataMappa> {
   String? _inquadrata;
 
   String? _giornoId;
-  bool _tutto = false;
+
+  /// Quello che si è scelto in alto; `null`: «Dove sei» se si può, se no
+  /// il giorno (regola 8).
+  Inquadratura? _sceltaVista;
   bool _elenco = false;
 
   /// La tappa toccata: la sua scheda è aperta (tela, 53).
@@ -163,7 +168,7 @@ class _SchermataMappaState extends State<SchermataMappa> {
     _giorni = archivio.osservaGiorni(viaggioId);
     _tappe = archivio.osservaTappe(viaggioId);
     _giornoId = viaggioId == widget.viaggioId ? widget.giornoId : null;
-    _tutto = false;
+    _sceltaVista = null;
     _scelta = null;
     _centro = null;
     _centroCercato = false;
@@ -312,6 +317,7 @@ class _SchermataMappaState extends State<SchermataMappa> {
     alRitocco: () => setState(() {
       _inquadrata = null;
       _scelta = null;
+      _sceltaVista = null;
     }),
     child: KeyedSubtree(key: ValueKey(_viaggioId), child: _costruisci(context)),
   );
@@ -350,13 +356,26 @@ class _SchermataMappaState extends State<SchermataMappa> {
     }
     if (!_centroCercato) unawaited(_cercaCentro(viaggio, tappe));
 
-    final giorno =
-        giorni.where((g) => g.id == _giornoId).firstOrNull ??
-        giornoDellaMappa(
-          giorni: giorni,
-          dataDi: (g) => g.finestra.data,
-          oggi: adesso,
-        );
+    // «Dove sei» (CR-02): mentre il viaggio è in corso, con la posizione e
+    // un giorno che è oggi. È quella di partenza; senza, il giorno.
+    final diOggi = stato == StatoViaggio.inCorso
+        ? giorni.where((g) => g.finestra.data == soloData(adesso)).firstOrNull
+        : null;
+    final qui = stato == StatoViaggio.inCorso ? _qui : null;
+    final puoiDaQui = diOggi != null && qui != null;
+    final inquadratura = switch (_sceltaVista) {
+      Inquadratura.viaggio => Inquadratura.viaggio,
+      Inquadratura.giorno => Inquadratura.giorno,
+      _ => puoiDaQui ? Inquadratura.doveSei : Inquadratura.giorno,
+    };
+    final giorno = inquadratura == Inquadratura.doveSei
+        ? diOggi
+        : giorni.where((g) => g.id == _giornoId).firstOrNull ??
+              giornoDellaMappa(
+                giorni: giorni,
+                dataDi: (g) => g.finestra.data,
+                oggi: adesso,
+              );
     final oggi =
         giorno != null &&
         stato == StatoViaggio.inCorso &&
@@ -367,7 +386,9 @@ class _SchermataMappaState extends State<SchermataMappa> {
       giorni: giorni,
       giorno: giorno,
       oggi: oggi,
-      tutto: _tutto,
+      inquadratura: inquadratura,
+      puoiDaQui: puoiDaQui,
+      qui: qui,
       tappe: tappe,
       adesso: adesso,
     );
@@ -383,10 +404,18 @@ class _SchermataMappaState extends State<SchermataMappa> {
 
   Widget _conLaMappa(_Vista vista) {
     final mq = MediaQuery.of(context);
-    final punti = vista.punti;
+    final prossima = vista.oggi && !vista.tutto
+        ? vista.delGiorno
+              .where((s) => s.segno == SegnoTappa.prossima)
+              .firstOrNull
+        : null;
+    // Da qui: te e la tappa dopo (regola 8). Si inquadrano una volta, non a
+    // ogni passo: la mappa non deve scappare sotto le dita.
+    final daQui = vista.daQui ? _DaQui.di(vista, prossima) : null;
+    final punti = daQui?.punti ?? vista.punti;
     final chiave =
-        '${vista.tutto}|${vista.giorno?.id}|${punti.length}|'
-        '${_centro != null}';
+        '${vista.inquadratura.name}|${vista.giorno?.id}|${punti.length}|'
+        '${_centro != null}|${daQui?.verso?.id}';
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _inquadra(chiave, punti);
     });
@@ -405,11 +434,6 @@ class _SchermataMappaState extends State<SchermataMappa> {
     final scelta = vista.sullaMappa
         .where((s) => s.tappa.tappa.id == _scelta)
         .firstOrNull;
-    final prossima = vista.oggi && !vista.tutto
-        ? vista.delGiorno
-              .where((s) => s.segno == SegnoTappa.prossima)
-              .firstOrNull
-        : null;
     final iniziale = _centro?.centro;
 
     final mappa = _servizi.mappe.mappa(
@@ -431,7 +455,9 @@ class _SchermataMappaState extends State<SchermataMappa> {
         if (_scelta != null) setState(() => _scelta = null);
       },
       linee: [
-        if (!vista.tutto)
+        if (daQui?.linea case final linea?)
+          LineaMappa(id: 'da-qui', punti: linea, colore: Colori.cobalto)
+        else if (!vista.tutto)
           for (final (i, t) in trattiDellaGiornata(vista.delGiorno).indexed)
             LineaMappa(
               id: 'tratto-$i',
@@ -461,8 +487,28 @@ class _SchermataMappaState extends State<SchermataMappa> {
                 onTap: () => setState(() => _scelta = s.tappa.tappa.id),
               ),
             ),
+        // Quanto ci vuole, a metà del tragitto: la stima di Trolley con il
+        // mezzo della tappa (ADR-015), senza chiedere niente a nessuno.
+        if ((daQui?.linea, daQui?.stima, daQui?.verso?.mezzoTappa) case (
+          final linea?,
+          final stima?,
+          final mezzo?,
+        ))
+          SegnoMappa(
+            id: 'tragitto',
+            posto: (
+              lat: (linea.first.lat + linea.last.lat) / 2,
+              lon: (linea.first.lon + linea.last.lon) / 2,
+            ),
+            lato: SegnoTragitto.lato,
+            aspetto: 'tragitto|${mezzo.name}|${stima.inMinutes}',
+            disegno: SegnoTragitto(
+              mezzo: iconaMezzo(mezzo),
+              testo: durataBreve(stima),
+            ),
+          ),
         // La posizione solo mentre il viaggio è in corso (08, regola 3).
-        if (_qui case final qui? when vista.stato == StatoViaggio.inCorso)
+        if (vista.qui case final qui?)
           SegnoMappa(
             id: 'qui',
             posto: qui,
@@ -492,7 +538,7 @@ class _SchermataMappaState extends State<SchermataMappa> {
             child: _InAlto(
               vista: vista,
               onViaggio: _scegliViaggio,
-              onVista: (tutto) => _cambiaVista(vista, tutto),
+              onVista: (scelta) => _cambiaVista(vista, scelta),
               onElenco: () => setState(() {
                 _elenco = true;
                 _scelta = null;
@@ -505,7 +551,8 @@ class _SchermataMappaState extends State<SchermataMappa> {
             right: 20,
             child: Row(
               children: [
-                if (!vista.tutto && vista.giorno != null)
+                if (vista.inquadratura == Inquadratura.giorno &&
+                    vista.giorno != null)
                   Flexible(
                     child: _CapsulaGiorno(
                       testo: _quandoIlGiorno(vista),
@@ -530,7 +577,7 @@ class _SchermataMappaState extends State<SchermataMappa> {
                       duration: movimentoRidotto(context)
                           ? Duration.zero
                           : Ritmo.medio,
-                      child: _schedaInBasso(vista, prossima),
+                      child: _schedaInBasso(vista, prossima, daQui),
                     ),
                   ],
                 ),
@@ -559,13 +606,17 @@ class _SchermataMappaState extends State<SchermataMappa> {
     );
   }
 
-  Widget _schedaInBasso(_Vista vista, TappaSullaMappa<Tappa>? prossima) {
+  Widget _schedaInBasso(
+    _Vista vista,
+    TappaSullaMappa<Tappa>? prossima,
+    _DaQui? daQui,
+  ) {
     if (vista.tutto) {
       return _Legenda(
         key: const ValueKey('legenda'),
         vista: vista,
         onGiorno: (g) => setState(() {
-          _tutto = false;
+          _sceltaVista = Inquadratura.giorno;
           _giornoId = g.id;
         }),
       );
@@ -574,7 +625,9 @@ class _SchermataMappaState extends State<SchermataMappa> {
       return _SchedaProssima(
         key: ValueKey('prossima-${prossima.tappa.id}'),
         sulla: prossima,
-        dettaglio: _dettaglio(vista, prossima.tappa, prossima: true),
+        dettaglio:
+            daQui?.dettaglio(vista) ??
+            _dettaglio(vista, prossima.tappa, prossima: true),
         segnabili: tappeSegnabili(vista.stato),
         onApri: () => setState(() => _scelta = prossima.tappa.id),
         onPortami: () => _portami(vista, prossima),
@@ -675,8 +728,9 @@ class _SchermataMappaState extends State<SchermataMappa> {
           const SizedBox(height: 10),
           _SceltaVista(
             vista: vista,
-            onVista: (tutto) => _cambiaVista(vista, tutto),
+            onVista: (scelta) => _cambiaVista(vista, scelta),
             ombra: false,
+            conDoveSei: false,
           ),
           for (final gruppo in gruppi) ...[
             _Etichetta(_titoloGruppo(vista, gruppo.giorno)),
@@ -730,15 +784,30 @@ class _SchermataMappaState extends State<SchermataMappa> {
 
   // ─── I gesti ─────────────────────────────────────────────────────────────
 
-  void _cambiaVista(_Vista vista, bool tutto) {
+  void _cambiaVista(_Vista vista, Inquadratura scelta) {
     // Già sul giorno: un altro tocco sceglie quale.
-    if (!tutto && !_tutto) {
+    if (scelta == Inquadratura.giorno &&
+        vista.inquadratura == Inquadratura.giorno) {
       unawaited(_scegliGiorno(vista));
       return;
     }
+    if (scelta == vista.inquadratura) return;
+    // Se la mappa che si apre su di te serve, o si cambia subito (07).
+    unawaited(
+      _servizi.misurazione.registra(Eventi.vistaMappaScelta, {
+        'viaggio_id': vista.viaggio.id,
+        'vista': scelta.codice,
+        'da': vista.inquadratura.codice,
+      }),
+    );
     setState(() {
-      _tutto = tutto;
+      _sceltaVista = scelta;
       _scelta = null;
+      _inquadrata = null;
+      // «Oggi» dopo «Dove sei» è oggi, non il giorno scelto prima.
+      if (vista.inquadratura == Inquadratura.doveSei) {
+        _giornoId = vista.giorno?.id;
+      }
     });
   }
 
@@ -749,6 +818,7 @@ class _SchermataMappaState extends State<SchermataMappa> {
         '${quanti(vista.tappe.where((t) => t.giornoId == g.id).length, 'tappa', 'tappe')}',
         () => setState(() {
           _giornoId = g.id;
+          _sceltaVista = Inquadratura.giorno;
           _scelta = null;
         }),
       ),
@@ -849,7 +919,9 @@ class _Vista {
     required this.giorni,
     required this.giorno,
     required this.oggi,
-    required this.tutto,
+    required this.inquadratura,
+    required this.puoiDaQui,
+    required this.qui,
     required this.tappe,
     required this.adesso,
   });
@@ -862,9 +934,21 @@ class _Vista {
   /// Il giorno mostrato è oggi, e il viaggio è in corso: c'è la prossima.
   final bool oggi;
 
-  /// «Tutto il viaggio» invece del giorno.
-  final bool tutto;
+  final Inquadratura inquadratura;
+
+  /// Si può scegliere «Dove sei»: il viaggio è in corso, oggi è un suo
+  /// giorno e il telefono sa dove si è.
+  final bool puoiDaQui;
+
+  /// Dove si è, mentre il viaggio è in corso.
+  final Coordinate? qui;
   final List<Tappa> tappe;
+
+  /// «Tutto il viaggio» invece del giorno.
+  bool get tutto => inquadratura == Inquadratura.viaggio;
+
+  /// «Dove sei»: te e la tappa dopo.
+  bool get daQui => inquadratura == Inquadratura.doveSei;
   final DateTime adesso;
 
   /// Le tappe di ogni giorno sulla mappa, nell'ordine dei giorni.
@@ -911,6 +995,83 @@ class _Vista {
   }();
 }
 
+/// Che cosa inquadra la mappa (regola 8): chi guarda e la tappa dopo, il
+/// giorno, o tutto il viaggio.
+enum Inquadratura {
+  doveSei('dove_sei'),
+  giorno('giorno'),
+  viaggio('viaggio');
+
+  const Inquadratura(this.codice);
+
+  /// Come si scrive negli eventi.
+  final String codice;
+}
+
+/// «Dove sei»: da chi guarda alla tappa dopo, con quanto ci vuole.
+class _DaQui {
+  _DaQui._({required this.qui, this.verso, this.partenza, this.inizio});
+
+  factory _DaQui.di(_Vista vista, TappaSullaMappa<Tappa>? prossima) {
+    final qui = vista.qui!;
+    final t = prossima?.tappa;
+    final posto = t?.posto;
+    final inizio = t == null ? null : vista.orari[t.id]?.inizio;
+    return _DaQui._(
+      qui: qui,
+      verso: posto == null ? null : t,
+      inizio: inizio,
+      partenza: posto == null || inizio == null
+          ? null
+          : Partenza(
+              inizio: inizio,
+              mezzo: t!.mezzoTappa,
+              metri: distanzaInMetri(qui, posto),
+            ),
+    );
+  }
+
+  final Coordinate qui;
+
+  /// La tappa dopo, se ha un posto.
+  final Tappa? verso;
+  final Partenza? partenza;
+  final Duration? inizio;
+
+  /// Cosa inquadrare: te e la tappa dopo, o te soltanto.
+  List<Coordinate> get punti => [qui, ?verso?.posto];
+
+  /// La linea da te alla tappa, se non ci sei già.
+  List<Coordinate>? get linea => switch (verso?.posto) {
+    final posto? when !(partenza?.giaQui ?? false) => [qui, posto],
+    _ => null,
+  };
+
+  /// Quanto ci vuole con il mezzo della tappa; `null` senza mezzo.
+  Duration? get stima {
+    final t = partenza?.tragitto;
+    return t == null || t == Duration.zero ? null : t;
+  }
+
+  /// «Alle 12:00 · 12 min a piedi da qui» (tela, 159); `null` se non c'è
+  /// niente da dire più di prima.
+  String? dettaglio(_Vista vista) {
+    final p = partenza;
+    final i = inizio;
+    if (p == null || i == null) return null;
+    final mezzo = verso!.mezzoTappa;
+    return [
+      'Alle ${ora(i)}',
+      if (p.giaQui)
+        'sei qui'
+      else if (stima case final s? when mezzo != null)
+        '${durataBreve(s)} ${mezzoInFrase(mezzo)} da qui'
+      else
+        '${distanza(distanzaInMetri(qui, verso!.posto!))} da qui',
+    ].join(' · ');
+  }
+}
+
 // ─── I pezzi ───────────────────────────────────────────────────────────────
 
 /// In alto sulla mappa: indietro, il giorno o tutto il viaggio, l'elenco.
@@ -924,7 +1085,7 @@ class _InAlto extends StatelessWidget {
 
   final _Vista vista;
   final VoidCallback onViaggio;
-  final ValueChanged<bool> onVista;
+  final ValueChanged<Inquadratura> onVista;
   final VoidCallback onElenco;
 
   /// Quanto è alta: la scelta del viaggio e quella della vista.
@@ -1239,27 +1400,36 @@ class _SceltaVista extends StatelessWidget {
     required this.vista,
     required this.onVista,
     this.ombra = true,
+    this.conDoveSei = true,
   });
 
   final _Vista vista;
-  final ValueChanged<bool> onVista;
+  final ValueChanged<Inquadratura> onVista;
   final bool ombra;
+
+  /// «Dove sei», quando si può: sull'elenco degli indirizzi no, e là vale
+  /// come oggi.
+  final bool conDoveSei;
 
   @override
   Widget build(BuildContext context) {
     final g = vista.giorno;
+    final doveSei = conDoveSei && vista.puoiDaQui;
+    final attuale = !conDoveSei && vista.daQui
+        ? Inquadratura.giorno
+        : vista.inquadratura;
     final primo = vista.oggi
         ? 'Oggi'
         : g == null
         ? 'Giorno'
         : giornoCorto(g.finestra.data);
-    Widget voce(String nome, bool tutto) {
-      final scelta = vista.tutto == tutto;
+    Widget voce(String nome, Inquadratura questa) {
+      final scelta = attuale == questa;
       return Expanded(
         child: Semantics(
           selected: scelta,
           child: Premibile(
-            onTap: () => onVista(tutto),
+            onTap: () => onVista(questa),
             scala: 0.96,
             etichetta: nome,
             child: AnimatedContainer(
@@ -1294,9 +1464,13 @@ class _SceltaVista extends StatelessWidget {
       ),
       child: Row(
         children: [
-          voce(primo, false),
+          if (doveSei) ...[
+            voce('Dove sei', Inquadratura.doveSei),
+            const SizedBox(width: 4),
+          ],
+          voce(primo, Inquadratura.giorno),
           const SizedBox(width: 4),
-          voce('Tutto il viaggio', true),
+          voce(doveSei ? 'Viaggio' : 'Tutto il viaggio', Inquadratura.viaggio),
         ],
       ),
     );
