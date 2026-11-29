@@ -35,6 +35,7 @@ class BloccoLinea {
     required this.colore,
     required this.etichetta,
     this.proposto = false,
+    this.chiusa = false,
   });
 
   final String id;
@@ -52,6 +53,10 @@ class BloccoLinea {
 
   /// L'orario non l'ha scelto nessuno: il bordo è tratteggiato.
   final bool proposto;
+
+  /// A quell'ora il posto è chiuso (CR-03, passo 2; tela, 185): gialla, non
+  /// rossa, perché non blocca niente; il [dettaglio] dice perché.
+  final bool chiusa;
 
   Duration get fine => inizio + durata;
 }
@@ -698,6 +703,12 @@ class _Blocco extends StatelessWidget {
         Colori.inchiostro,
         Colori.pericolo,
       ),
+      AspettoBlocco.daFare || AspettoBlocco.inCoda when b.chiusa => (
+        Colori.crema,
+        Colori.sole,
+        Colori.inchiostro,
+        Colori.ocra,
+      ),
       AspettoBlocco.daFare || AspettoBlocco.inCoda => (
         const Color(0xFFF4F6FB),
         Colori.cenere,
@@ -821,7 +832,7 @@ class _Blocco extends StatelessWidget {
                                           ? Colori.pericolo
                                           : dettaglio,
                                       fontSize: 12,
-                                      fontWeight: preso || rosso
+                                      fontWeight: preso || rosso || b.chiusa
                                           ? FontWeight.w600
                                           : null,
                                     ),

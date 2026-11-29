@@ -181,28 +181,36 @@ class PulsanteIndietro extends StatelessWidget {
         );
 }
 
+/// Chiude la tastiera prima di aprire un selettore o un foglio, e fa sì
+/// che chiudendolo non torni: il fuoco va al riquadro che contiene il campo,
+/// non resta sul campo. Altrimenti la tastiera copre la ruota dell'ora, e
+/// sparisce e ricompare spostando tutto.
+void chiudiTastiera() => FocusManager.instance.primaryFocus?.unfocus();
+
 /// Apre [foglio] dal basso sopra la schermata di prima, che resta visibile
 /// sotto un velo d'inchiostro. Si chiude trascinandolo giù o toccando fuori.
 /// Sta sopra la barra delle sezioni anche quando lo si apre da una di loro
 /// (ADR-013).
-Future<T?> apriFoglio<T>(BuildContext context, Widget foglio) =>
-    showModalBottomSheet<T>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: const Color(0x00000000),
-      barrierColor: Colori.inchiostro.withValues(alpha: 0.45),
-      elevation: 0,
-      sheetAnimationStyle: movimentoRidotto(context)
-          ? AnimationStyle.noAnimation
-          : AnimationStyle(
-              duration: Ritmo.medio,
-              reverseDuration: Ritmo.breve,
-              curve: Ritmo.curva,
-            ),
-      builder: (_) => foglio,
-    );
+Future<T?> apriFoglio<T>(BuildContext context, Widget foglio) {
+  chiudiTastiera();
+  return showModalBottomSheet<T>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: const Color(0x00000000),
+    barrierColor: Colori.inchiostro.withValues(alpha: 0.45),
+    elevation: 0,
+    sheetAnimationStyle: movimentoRidotto(context)
+        ? AnimationStyle.noAnimation
+        : AnimationStyle(
+            duration: Ritmo.medio,
+            reverseDuration: Ritmo.breve,
+            curve: Ritmo.curva,
+          ),
+    builder: (_) => foglio,
+  );
+}
 
 /// Il foglio bianco della tela: la maniglia, il titolo, i contenuti che
 /// scorrono, e in fondo le azioni.
@@ -396,6 +404,7 @@ Future<void> scegliAzione(
   String? titolo,
   String? messaggio,
 }) async {
+  chiudiTastiera();
   final scelta = suIOS
       ? await showCupertinoModalPopup<AzioneMenu>(
           context: context,

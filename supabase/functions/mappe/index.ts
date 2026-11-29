@@ -18,6 +18,8 @@
 //   POST /mappe/cerca     { viaggio, parametri }  → Google, places:autocomplete
 //   POST /mappe/posto     { viaggio, parametri }  → Google, places/{id}
 //   POST /mappe/scheda    { viaggio, parametri }  → Google, places/{id}, con orari
+//   POST /mappe/orari     { viaggio, parametri }  → Google, places/{id}: solo gli
+//                                                   orari della settimana
 //   POST /mappe/guida     { viaggio }             → nessuno: conta la guida
 //   POST /mappe/rinnova   { viaggio, parametri }  → Google, places/{id}, per le
 //                                                   coordinate da rinnovare
@@ -34,6 +36,13 @@
 // restare (08, regola 7). Tornano il nome, il tipo, dove sta e se è aperto:
 // il telefono li mostra in un elenco, mai su una mappa (ADR-014), e non li
 // tiene. Si conta sul tetto come una ricerca.
+//
+// Gli orari delle tappe (CR-03, passo 2; tela, 185–186): per le tappe dei
+// prossimi sette giorni il telefono chiede qui, al massimo una volta al
+// giorno per tappa, gli orari della settimana del posto e se ha chiuso. Solo
+// quelli (Enterprise, senza descrizione): il telefono li confronta con
+// l'ora della tappa e tiene solo il verdetto, non gli orari (ADR-014). Si
+// conta sul tetto come una ricerca.
 //
 // Il tragitto (CR-07, passo 2; tela, 173): quanto ci vuole davvero dalla
 // tappa prima alla tappa, con il mezzo scelto, chiesto dal foglio della
@@ -227,6 +236,7 @@ const campi = {
     'currentOpeningHours.openNow,currentOpeningHours.nextOpenTime,' +
     'currentOpeningHours.nextCloseTime,regularOpeningHours.periods,' +
     'editorialSummary',
+  orari: 'id,businessStatus,utcOffsetMinutes,regularOpeningHours.periods',
 } as const;
 
 /// Il posto: `{ id, lingua?, sessione? }` → coordinate e indirizzo; per la
@@ -580,7 +590,10 @@ Deno.serve((richiesta) => {
     if (!chiaveGoogle) return errore(502, 'fornitore');
     return rinnova(richiesta);
   }
-  if (post && (cosa === 'cerca' || cosa === 'posto' || cosa === 'scheda')) {
+  if (
+    post &&
+    (cosa === 'cerca' || cosa === 'posto' || cosa === 'scheda' || cosa === 'orari')
+  ) {
     if (!chiaveGoogle) return errore(502, 'fornitore');
     return cosa === 'cerca' ? cerca(richiesta) : posto(richiesta, cosa);
   }

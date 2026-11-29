@@ -390,6 +390,7 @@ class _SchermataTappaState extends State<SchermataTappa> {
   });
 
   Future<void> _scegliOra() async {
+    chiudiTastiera();
     final scelta = await AdaptiveTimePicker.show(
       context: context,
       initialTime: TimeOfDay(

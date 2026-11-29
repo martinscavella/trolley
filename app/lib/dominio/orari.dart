@@ -535,3 +535,82 @@ List<Rimando<G>> doveRimandare<G, T>({
 
   return [for (final g in dopo) rimando(g)];
 }
+
+/// Quando un posto è aperto in un giorno: da quando a quando, nelle ore del
+/// giorno (apertura.dart, `aperturaDelGiorno`).
+typedef AperturaDelGiorno = List<({Duration apre, Duration chiude})>;
+
+/// Dove spostare una tappa che a quell'ora trova chiuso (08, regola 10;
+/// tela, 186). Ogni proposta c'è solo se è possibile.
+class QuandoAperto<G> {
+  const QuandoAperto({this.stessoGiorno, this.altroGiorno});
+
+  /// L'orario più vicino dello stesso giorno in cui è aperto e libero.
+  final Duration? stessoGiorno;
+
+  /// Il giorno più vicino in cui è aperto e libero, alla stessa ora o alla
+  /// più vicina; a pari distanza il giorno dopo.
+  final ({G giorno, DateTime data, Duration ora})? altroGiorno;
+
+  bool get vuota => stessoGiorno == null && altroGiorno == null;
+}
+
+/// Le proposte per una tappa di [durata] alle [inizio] nel giorno [suo]
+/// (con le altre tappe, lei esclusa), quando il posto è [aperto]: lo
+/// stesso giorno, e un altro giorno fra [altriGiorni]. Non si propone niente
+/// prima di [adesso]: né un giorno passato, né oggi un'ora già passata.
+QuandoAperto<G> quandoAperto<G, T>({
+  required AltroGiorno<G, T> suo,
+  Iterable<AltroGiorno<G, T>> altriGiorni = const [],
+  required Duration inizio,
+  required Duration durata,
+  required AperturaDelGiorno Function(DateTime data) aperto,
+  required DateTime adesso,
+}) {
+  final oggi = soloData(adesso);
+  final ora = Duration(hours: adesso.hour, minutes: adesso.minute);
+  Duration? vicino(AltroGiorno<G, T> g) {
+    final data = soloData(g.finestra.data);
+    if (data.isBefore(oggi)) return null;
+    final da = data == oggi ? ora : Duration.zero;
+    final aperture = aperto(g.finestra.data);
+    Duration? migliore;
+    Duration? distanza;
+    for (
+      var t = alPasso(g.finestra.inizio > da ? g.finestra.inizio : da);
+      t + durata <= g.finestra.fine;
+      t += passoOrario
+    ) {
+      if (!_libero(g.finestra, g.occupati, t, durata)) continue;
+      if (!aperture.any((a) => a.apre <= t && t + durata <= a.chiude)) {
+        continue;
+      }
+      final d = (t - inizio).abs();
+      if (distanza == null || d < distanza) (migliore, distanza) = (t, d);
+    }
+    return migliore;
+  }
+
+  final giorno = soloData(suo.finestra.data);
+  int lontano(AltroGiorno<G, T> g) =>
+      soloData(g.finestra.data).difference(giorno).inDays.abs();
+  final altri =
+      [
+        for (final g in altriGiorni)
+          if (soloData(g.finestra.data) != giorno) g,
+      ]..sort((a, b) {
+        final perDistanza = lontano(a).compareTo(lontano(b));
+        return perDistanza != 0
+            ? perDistanza
+            : b.finestra.data.compareTo(a.finestra.data);
+      });
+  ({G giorno, DateTime data, Duration ora})? altro;
+  for (final g in altri) {
+    final t = vicino(g);
+    if (t != null) {
+      altro = (giorno: g.giorno, data: g.finestra.data, ora: t);
+      break;
+    }
+  }
+  return QuandoAperto(stessoGiorno: vicino(suo), altroGiorno: altro);
+}

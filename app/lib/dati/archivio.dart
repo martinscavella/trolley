@@ -32,6 +32,7 @@ import 'errori.dart';
 import '../misurazione/misurazione.dart';
 import 'lettura.dart';
 import 'mappe.dart';
+import 'orari_delle_tappe.dart';
 import 'rete.dart';
 
 /// Quanto può essere lunga una nota: come sul server. Una risposta lunga di
@@ -111,6 +112,14 @@ class Archivio {
 
   /// I gesti che si fanno anche senza rete (coda.dart).
   late final coda = Coda(_db, _supabase, rete: rete);
+
+  /// Gli orari dei posti delle tappe dei prossimi sette giorni (CR-03,
+  /// passo 2): si guardano quando arriva la copia.
+  late final orari = OrariDelleTappe(
+    _db,
+    mappe: mappe,
+    misurazione: misurazione,
+  );
 
   String? get _io => _supabase.auth.currentUser?.id;
 
@@ -439,6 +448,7 @@ class Archivio {
       interi,
       giorni: giorniCoordinate,
     ).catchError((_) {});
+    await orari.controlla(interi).catchError((_) {});
     await aggiornaTassi().catchError((_) {});
     await aggiornaConfigurazione().catchError((_) {});
     await aggiornaTraguardi().catchError((_) {});

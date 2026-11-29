@@ -67,6 +67,7 @@ class _FoglioViaggioPassatoState extends State<FoglioViaggioPassato> {
   Future<void> _scegliQuando() async {
     final oggi = DateTime.now();
     final iniziale = _quando?.primoGiorno;
+    chiudiTastiera();
     final scelta = await AdaptiveDatePicker.show(
       context: context,
       mode: CupertinoDatePickerMode.monthYear,

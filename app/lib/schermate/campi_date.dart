@@ -2,6 +2,7 @@ import 'package:adaptive_platform_ui/adaptive_platform_ui.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../aspetto/pagina.dart' show chiudiTastiera;
 import '../aspetto/elementi.dart';
 import '../aspetto/formati.dart';
 import '../aspetto/movimento.dart';
@@ -109,6 +110,7 @@ class CampiDate extends StatelessWidget {
           ? attuale
           : primaPossibile;
       final iniziale = attuale ?? minima;
+      chiudiTastiera();
       return AdaptiveDatePicker.show(
         context: context,
         initialDate: DateTime(iniziale.year, iniziale.month, iniziale.day),
@@ -118,6 +120,7 @@ class CampiDate extends StatelessWidget {
     }
 
     Future<Duration?> orario(Duration attuale) async {
+      chiudiTastiera();
       final scelto = await AdaptiveTimePicker.show(
         context: context,
         initialTime: TimeOfDay(

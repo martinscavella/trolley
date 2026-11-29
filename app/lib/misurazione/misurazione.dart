@@ -125,6 +125,13 @@ abstract final class Eventi {
   static const vistaMappaScelta = 'vista_mappa_scelta';
   static const quiVicinoCercato = 'qui_vicino_cercato';
   static const localeVicinoScelto = 'locale_vicino_scelto';
+
+  /// Gli orari delle tappe dei prossimi sette giorni chiesti a Google, e
+  /// quante trovano chiuso (CR-03, passo 2).
+  static const orariControllati = 'orari_controllati';
+
+  /// Una tappa chiusa a quell'ora spostata con una proposta (CR-03, passo 2).
+  static const tappaSpostataQuandoAperta = 'tappa_spostata_quando_aperta';
   static const percorsoCoiMezzi = 'percorso_coi_mezzi';
   static const tragittoChiesto = 'tragitto_chiesto';
   static const appDelMezzoAperta = 'app_del_mezzo_aperta';

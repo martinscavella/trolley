@@ -287,6 +287,7 @@ class _FoglioState extends State<_Foglio> {
     final oggi = soloData(DateTime.now());
     final minima = DateTime(oggi.year - 2, oggi.month, oggi.day);
     final iniziale = _data.isAfter(oggi) ? oggi : _data;
+    chiudiTastiera();
     final scelta = await AdaptiveDatePicker.show(
       context: context,
       initialDate: DateTime(iniziale.year, iniziale.month, iniziale.day),

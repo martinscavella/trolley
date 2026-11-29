@@ -72,3 +72,92 @@ class OrariDiApertura {
     return (giorno: giorno, ora: Duration(hours: ore, minutes: minuti));
   }
 }
+
+/// Perché una tappa trova chiuso (CR-03, passo 2; 08, regola 10; tela,
+/// 185–186). Il [codice] è quello che si tiene sul telefono e negli eventi:
+/// un verdetto sulla nostra tappa, non gli orari di Google.
+enum Chiusura {
+  /// Google dice che ha chiuso per sempre.
+  perSempre('per_sempre'),
+
+  /// Google dice che per ora è chiuso.
+  perOra('per_ora'),
+
+  /// Quel giorno è chiuso.
+  tuttoIlGiorno('tutto_il_giorno'),
+
+  /// All'ora in cui comincia la tappa è chiuso.
+  allInizio('all_inizio'),
+
+  /// Apre, ma chiude prima che la tappa finisca.
+  primaDellaFine('prima_della_fine');
+
+  const Chiusura(this.codice);
+
+  final String codice;
+
+  static Chiusura? daCodice(String? codice) =>
+      values.where((c) => c.codice == codice).firstOrNull;
+
+  /// Com'è detta sulla giornata, dopo l'orario (tela, 185).
+  String get breve => switch (this) {
+    perSempre => 'ha chiuso',
+    perOra => 'chiuso per ora',
+    tuttoIlGiorno => 'chiuso tutto il giorno',
+    allInizio => 'chiuso a quell\'ora',
+    primaDellaFine => 'chiude prima della fine',
+  };
+}
+
+/// Le aperture che toccano il giorno di [data], nelle ore di quel giorno:
+/// le sue, e quelle del giorno prima che vanno oltre la mezzanotte (un bar
+/// aperto fino alle 2).
+List<({Duration apre, Duration chiude})> aperturaDelGiorno(
+  OrariDiApertura orari,
+  DateTime data,
+) {
+  const giorno = Duration(hours: 24);
+  final prima = DateTime(data.year, data.month, data.day - 1);
+  final tutte = [
+    for (final a in orari.del(prima))
+      if (a.chiude > giorno) (apre: Duration.zero, chiude: a.chiude - giorno),
+    ...orari.del(data),
+  ]..sort((x, y) => x.apre.compareTo(y.apre));
+  // Due aperture che si toccano sono una sola: 10–14 e 14–18 è 10–18.
+  final unite = <({Duration apre, Duration chiude})>[];
+  for (final a in tutte) {
+    final ultima = unite.lastOrNull;
+    if (ultima != null && a.apre <= ultima.chiude) {
+      if (a.chiude > ultima.chiude) {
+        unite.last = (apre: ultima.apre, chiude: a.chiude);
+      }
+    } else {
+      unite.add(a);
+    }
+  }
+  return unite;
+}
+
+/// Se una tappa del giorno [data], dalle [inizio] per [durata], trova chiuso
+/// (08, regola 10). `null`: è aperto, o non si sa (Google non ha gli
+/// orari). Le ore della tappa sono quelle del posto, come le ore della
+/// giornata.
+Chiusura? chiusuraDellaTappa({
+  required OrariDiApertura? orari,
+  required DateTime data,
+  required Duration inizio,
+  required Duration durata,
+  bool chiusoPerSempre = false,
+  bool chiusoPerOra = false,
+}) {
+  if (chiusoPerSempre) return Chiusura.perSempre;
+  if (chiusoPerOra) return Chiusura.perOra;
+  if (orari == null || orari.sempre) return null;
+  final aperture = aperturaDelGiorno(orari, data);
+  if (aperture.isEmpty) return Chiusura.tuttoIlGiorno;
+  final dentro = aperture
+      .where((a) => a.apre <= inizio && inizio < a.chiude)
+      .firstOrNull;
+  if (dentro == null) return Chiusura.allInizio;
+  return inizio + durata > dentro.chiude ? Chiusura.primaDellaFine : null;
+}

@@ -217,6 +217,7 @@ class ConsumoMappe {
     this.mezzi = 0,
     this.tragitti = 0,
     this.vicini = 0,
+    this.orari = 0,
     this.fermati = 0,
   });
 
@@ -241,6 +242,10 @@ class ConsumoMappe {
 
   /// Le ricerche di «Qui vicino» (CR-03): Nearby Search, con gli orari.
   final int vicini;
+
+  /// Gli orari dei posti delle tappe dei prossimi sette giorni (CR-03,
+  /// passo 2): Place Details Enterprise, senza descrizione.
+  final int orari;
   final int fermati;
 
   bool get nullo =>
@@ -251,6 +256,7 @@ class ConsumoMappe {
       mezzi == 0 &&
       tragitti == 0 &&
       vicini == 0 &&
+      orari == 0 &&
       fermati == 0;
 
   ConsumoMappe operator -(ConsumoMappe prima) => ConsumoMappe(
@@ -261,6 +267,7 @@ class ConsumoMappe {
     mezzi: mezzi - prima.mezzi,
     tragitti: tragitti - prima.tragitti,
     vicini: vicini - prima.vicini,
+    orari: orari - prima.orari,
     fermati: fermati - prima.fermati,
   );
 
@@ -273,6 +280,7 @@ class ConsumoMappe {
     'mezzi': mezzi,
     'tragitti': tragitti,
     'vicini': vicini,
+    'orari': orari,
     'fermati': fermati,
   };
 }
@@ -335,6 +343,11 @@ abstract interface class Mappe {
 
   /// La scheda del posto [id]: indirizzo, orari, descrizione (tela, 161).
   Future<SchedaPosto> scheda(String id, {required String viaggioId});
+
+  /// Solo gli orari della settimana del posto [id], e se ha chiuso (CR-03,
+  /// passo 2): per dire se una tappa trova chiuso. Si conta sul tetto come
+  /// una ricerca, e non si tengono (ADR-014).
+  Future<SchedaPosto> orari(String id, {required String viaggioId});
 
   /// I locali di [categoria] intorno a [intorno], i più vicini prima
   /// (CR-03; tela, 182). [intorno] va a Google arrotondato a circa 100
@@ -439,6 +452,10 @@ class MappeAssenti implements Mappe {
       Future.error(const ErroreTrolley(_nonDisponibili));
 
   @override
+  Future<SchedaPosto> orari(String id, {required String viaggioId}) =>
+      Future.error(const ErroreTrolley(_nonDisponibili));
+
+  @override
   Future<List<LocaleVicino>> vicini({
     required String viaggioId,
     required Coordinate intorno,
@@ -525,6 +542,7 @@ class MappeGoogle implements Mappe {
   var _mezzi = 0;
   var _tragitti = 0;
   var _vicini = 0;
+  var _orari = 0;
   var _fermati = 0;
 
   @override
@@ -539,6 +557,7 @@ class MappeGoogle implements Mappe {
     mezzi: _mezzi,
     tragitti: _tragitti,
     vicini: _vicini,
+    orari: _orari,
     fermati: _fermati,
   );
 
@@ -634,6 +653,18 @@ class MappeGoogle implements Mappe {
       viaggioId,
       {'id': id, 'lingua': 'it'},
       conta: () => _schede++,
+      tetto: _tettoRicerche,
+    );
+    return schedaDaGoogle(json, id);
+  }
+
+  @override
+  Future<SchedaPosto> orari(String id, {required String viaggioId}) async {
+    final json = await _chiedi(
+      'orari',
+      viaggioId,
+      {'id': id, 'lingua': 'it'},
+      conta: () => _orari++,
       tetto: _tettoRicerche,
     );
     return schedaDaGoogle(json, id);

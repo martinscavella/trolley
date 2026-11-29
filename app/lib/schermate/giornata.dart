@@ -18,6 +18,7 @@ import '../dati/coda.dart';
 import '../dati/database.dart';
 import '../dati/errori.dart';
 import '../dati/lettura.dart';
+import '../dati/orari_delle_tappe.dart';
 import '../dominio/tragitti.dart';
 import '../dominio/calendario.dart';
 import '../dominio/chiusura.dart';
@@ -62,6 +63,7 @@ class _SchermataGiornataState extends State<SchermataGiornata> {
   late Stream<List<Giorno>> _giorni;
   late Stream<List<Tappa>> _tappe;
   late Stream<List<OperazioneInCoda>> _coda;
+  late Stream<Map<String, VerdettoOrari>> _orari;
   bool _avviata = false;
 
   @override
@@ -75,6 +77,7 @@ class _SchermataGiornataState extends State<SchermataGiornata> {
     _giorni = archivio.osservaGiorni(widget.viaggioId);
     _tappe = archivio.osservaTappe(widget.viaggioId);
     _coda = archivio.coda.osserva(widget.viaggioId);
+    _orari = archivio.orari.osserva();
   }
 
   @override
@@ -86,13 +89,22 @@ class _SchermataGiornataState extends State<SchermataGiornata> {
         stream: _tappe,
         builder: (context, tappe) => StreamBuilder<List<OperazioneInCoda>>(
           stream: _coda,
-          builder: (context, coda) {
-            final (v, g, t) = (viaggio.data, giorni.data, tappe.data);
-            if (v == null || g == null || t == null) {
-              return const Pagina(corpo: Center(child: IndicatoreAttivita()));
-            }
-            return _pagina(v, g, t, coda.data ?? const []);
-          },
+          builder: (context, coda) => StreamBuilder<Map<String, VerdettoOrari>>(
+            stream: _orari,
+            builder: (context, orari) {
+              final (v, g, t) = (viaggio.data, giorni.data, tappe.data);
+              if (v == null || g == null || t == null) {
+                return const Pagina(corpo: Center(child: IndicatoreAttivita()));
+              }
+              return _pagina(
+                v,
+                g,
+                t,
+                coda.data ?? const [],
+                orari.data ?? const {},
+              );
+            },
+          ),
         ),
       ),
     ),
@@ -103,6 +115,7 @@ class _SchermataGiornataState extends State<SchermataGiornata> {
     List<Giorno> giorni,
     List<Tappa> tappe,
     List<OperazioneInCoda> coda,
+    Map<String, VerdettoOrari> orari,
   ) {
     final indice = giorni.indexWhere((g) => g.id == widget.giornoId);
     if (indice < 0) {
@@ -248,6 +261,8 @@ class _SchermataGiornataState extends State<SchermataGiornata> {
       final inCoda = aggiunteInCoda.contains(t.id);
       final fuoriPosto = fuori.contains(t);
       final quando = '${ora(c.inizio)}–${ora(c.fine)}';
+      // A quell'ora il posto è chiuso (CR-03, passo 2; tela, 185).
+      final chiusura = chiusuraDi(t, orari, data: finestra.data, collocata: c);
       final aspetto = fuoriPosto
           ? AspettoBlocco.fuoriPosto
           : switch (t.statoTappa) {
@@ -259,10 +274,12 @@ class _SchermataGiornataState extends State<SchermataGiornata> {
               StatoTappa.daFare => AspettoBlocco.daFare,
             };
       final dettaglio = [
-        if (t.tipoTappa != null) nomeTipo(t.tipoTappa!),
+        if (t.tipoTappa != null && chiusura == null) nomeTipo(t.tipoTappa!),
         quando,
         if (fuoriPosto)
           'da sistemare'
+        else if (chiusura != null)
+          chiusura.breve
         else if (c.proposto)
           'orario proposto'
         else if (t.id == prossima?.id)
@@ -281,6 +298,7 @@ class _SchermataGiornataState extends State<SchermataGiornata> {
         aspetto: aspetto,
         colore: coloreTipo(t.tipoTappa),
         proposto: c.proposto,
+        chiusa: chiusura != null && !fuoriPosto,
         etichetta: [
           quando,
           t.titolo,
@@ -290,6 +308,7 @@ class _SchermataGiornataState extends State<SchermataGiornata> {
             StatoTappa.saltata => 'saltata',
           },
           if (fuoriPosto) 'da sistemare',
+          ?chiusura?.breve,
           if (c.proposto) 'orario proposto',
         ].join(', '),
       );

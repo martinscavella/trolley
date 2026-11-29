@@ -334,6 +334,8 @@ class ServerFinto {
   /// il telefono è offline.
   final ReteFinta? rete;
 
+  /// Gli eventi di misurazione arrivati dal telefono.
+  final eventiArrivati = <Map<String, Object?>>[];
   final viaggi = <Map<String, Object?>>[];
   final giorni = <Map<String, Object?>>[];
   final partecipazioni = <Map<String, Object?>>[];
@@ -1090,6 +1092,10 @@ class ServerFinto {
         // L'app lo chiede con `.single()`: un oggetto, non un elenco.
         return risposta({'token': token}, 201);
       case 'POST /rest/v1/evento':
+        eventiArrivati.addAll([
+          for (final e in jsonDecode(r.body) as List)
+            (e as Map).cast<String, Object?>(),
+        ]);
         return http.Response('', 201);
       case 'POST /rest/v1/rpc/i_miei_dati':
         // Come il vero, in piccolo: il profilo, i viaggi che si leggono con
@@ -1949,6 +1955,21 @@ class MappeFinte implements Mappe {
     );
     return schedaDelPosto?.call(id) ??
         SchedaPosto(id: id, indirizzo: indirizzoDelPosto);
+  }
+
+  /// Gli orari chiesti per le tappe, in ordine (CR-03, passo 2); e quelli
+  /// che dà ogni posto: senza, Google non li sa.
+  final orariChiesti = <String>[];
+  final orariDelPosto = <String, SchedaPosto>{};
+
+  @override
+  Future<SchedaPosto> orari(String id, {required String viaggioId}) async {
+    viaggi.add(viaggioId);
+    if (tetto) {
+      throw _fermato('Per oggi, in questo viaggio, le ricerche sono finite.');
+    }
+    orariChiesti.add(id);
+    return orariDelPosto[id] ?? SchedaPosto(id: id);
   }
 
   /// I locali che trova «Qui vicino», per ogni scelta (CR-03).

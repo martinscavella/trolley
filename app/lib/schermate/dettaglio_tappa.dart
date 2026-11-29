@@ -28,9 +28,12 @@ import '../dati/database.dart';
 import '../dati/errori.dart';
 import '../dati/mappe.dart';
 import '../dati/lettura.dart';
+import '../dati/orari_delle_tappe.dart';
+import '../dominio/apertura.dart';
 import '../dominio/mappa.dart';
 import '../dominio/orari.dart';
 import '../dominio/tappe.dart';
+import '../misurazione/misurazione.dart';
 import '../servizi.dart';
 import 'con_la_rete.dart';
 import 'documenti.dart';
@@ -74,6 +77,7 @@ typedef _Dati = ({
   List<Tappa> tappe,
   List<Documento> documenti,
   List<(Partecipazione, Utente?)> partecipanti,
+  Map<String, VerdettoOrari> orari,
 });
 
 class _SchermataDettaglioTappaState extends State<SchermataDettaglioTappa> {
@@ -81,6 +85,7 @@ class _SchermataDettaglioTappaState extends State<SchermataDettaglioTappa> {
   late Stream<List<Giorno>> _giorni;
   late Stream<List<Tappa>> _tappe;
   late Stream<List<Documento>> _documenti;
+  late Stream<Map<String, VerdettoOrari>> _orari;
   late Stream<List<(Partecipazione, Utente?)>> _partecipanti;
   bool _avviata = false;
 
@@ -96,6 +101,7 @@ class _SchermataDettaglioTappaState extends State<SchermataDettaglioTappa> {
     _tappe = servizi.archivio.osservaTappe(v);
     _documenti = servizi.documenti.osserva(v);
     _partecipanti = servizi.archivio.osservaPartecipanti(v);
+    _orari = servizi.archivio.orari.osserva();
   }
 
   @override
@@ -110,25 +116,34 @@ class _SchermataDettaglioTappaState extends State<SchermataDettaglioTappa> {
           builder: (context, documenti) =>
               StreamBuilder<List<(Partecipazione, Utente?)>>(
                 stream: _partecipanti,
-                builder: (context, partecipanti) {
-                  final (v, g, t) = (viaggio.data, giorni.data, tappe.data);
-                  if (v == null || g == null || t == null) {
-                    return const Pagina(
-                      corpo: Center(child: IndicatoreAttivita()),
-                    );
-                  }
-                  final tappa = t
-                      .where((x) => x.id == widget.tappaId)
-                      .firstOrNull;
-                  if (tappa == null) return const _NonCePiu();
-                  return _pagina((
-                    viaggio: v,
-                    giorni: g,
-                    tappe: t,
-                    documenti: documenti.data ?? const [],
-                    partecipanti: partecipanti.data ?? const [],
-                  ), tappa);
-                },
+                builder: (context, partecipanti) =>
+                    StreamBuilder<Map<String, VerdettoOrari>>(
+                      stream: _orari,
+                      builder: (context, orari) {
+                        final (v, g, t) = (
+                          viaggio.data,
+                          giorni.data,
+                          tappe.data,
+                        );
+                        if (v == null || g == null || t == null) {
+                          return const Pagina(
+                            corpo: Center(child: IndicatoreAttivita()),
+                          );
+                        }
+                        final tappa = t
+                            .where((x) => x.id == widget.tappaId)
+                            .firstOrNull;
+                        if (tappa == null) return const _NonCePiu();
+                        return _pagina((
+                          viaggio: v,
+                          giorni: g,
+                          tappe: t,
+                          documenti: documenti.data ?? const [],
+                          partecipanti: partecipanti.data ?? const [],
+                          orari: orari.data ?? const {},
+                        ), tappa);
+                      },
+                    ),
               ),
         ),
       ),
@@ -148,6 +163,46 @@ class _SchermataDettaglioTappaState extends State<SchermataDettaglioTappa> {
     );
     if (altroGiorno != null && mounted) {
       Navigator.of(context).pop(altroGiorno);
+    }
+  }
+
+  /// Sposta una tappa chiusa a quell'ora dove è aperta (tela, 186), con la
+  /// rete come «Rimandala»; poi rifà il verdetto con gli orari che ci sono.
+  Future<void> _spostaQuandoAperta(
+    Viaggio viaggio,
+    Tappa tappa,
+    Giorno giorno,
+    Duration alle, {
+    required bool stessoGiorno,
+    required Chiusura chiusura,
+  }) async {
+    final servizi = Servizi.of(context);
+    final spostata = await spostaLaTappa(
+      context,
+      tappa,
+      alle,
+      giornoId: giorno.id,
+    );
+    if (!spostata) return;
+    await servizi.misurazione.registra(Eventi.tappaSpostataQuandoAperta, {
+      'viaggio_id': viaggio.id,
+      'chiusura': chiusura.codice,
+      'quando': stessoGiorno ? 'stesso_giorno' : 'altro_giorno',
+    });
+    unawaited(servizi.misurazione.invia());
+    unawaited(
+      servizi.archivio.orari
+          .controlla([viaggio.id], chiedi: false)
+          .catchError((_) {}),
+    );
+    if (mounted) {
+      mostraMessaggio(
+        context,
+        stessoGiorno
+            ? 'Spostata alle ${ora(alle)}.'
+            : 'Spostata a ${giornoBreve(giorno.finestra.data).toLowerCase()} '
+                  'alle ${ora(alle)}.',
+      );
     }
   }
 
@@ -251,6 +306,49 @@ class _SchermataDettaglioTappaState extends State<SchermataDettaglioTappa> {
               numero: numero,
             ),
             onCerca: () => _modifica(d, tappa),
+            // Chiusa a quell'ora (CR-03, passo 2; tela, 186).
+            quando: giorno == null || qui == null
+                ? null
+                : (data: giorno.finestra.data, inizio: qui.inizio),
+            chiusuraSalvata: giorno == null || qui == null
+                ? null
+                : chiusuraDi(
+                    tappa,
+                    d.orari,
+                    data: giorno.finestra.data,
+                    collocata: qui,
+                  ),
+            proposte: giorno == null || qui == null
+                ? null
+                : (orari) => quandoAperto<Giorno, Tappa>(
+                    suo: (
+                      giorno: giorno,
+                      finestra: giorno.finestra,
+                      occupati: occupatiDel(giorno, d.tappe, tranne: tappa.id),
+                    ),
+                    altriGiorni: [
+                      for (final g in d.giorni)
+                        (
+                          giorno: g,
+                          finestra: g.finestra,
+                          occupati: occupatiDel(g, d.tappe, tranne: tappa.id),
+                        ),
+                    ],
+                    inizio: qui.inizio,
+                    durata: tappa.durata,
+                    aperto: (data) => aperturaDelGiorno(orari, data),
+                    adesso: DateTime.now(),
+                  ),
+            onSposta: giorno == null
+                ? null
+                : (altroGiorno, alle, chiusura) => _spostaQuandoAperta(
+                    d.viaggio,
+                    tappa,
+                    altroGiorno ?? giorno,
+                    alle,
+                    stessoGiorno: altroGiorno == null,
+                    chiusura: chiusura,
+                  ),
             // Caffè, ristoranti e bar intorno alla tappa (CR-03; tela, 184).
             onVicino: tappa.posto == null
                 ? null
@@ -398,6 +496,10 @@ class _Dove extends StatefulWidget {
     required this.onPortami,
     required this.onCerca,
     this.onVicino,
+    this.quando,
+    this.chiusuraSalvata,
+    this.proposte,
+    this.onSposta,
   });
 
   final String viaggioId;
@@ -411,6 +513,24 @@ class _Dove extends StatefulWidget {
 
   /// «Qui vicino» intorno alla tappa; `null` se non ha un posto.
   final VoidCallback? onVicino;
+
+  /// Il giorno e l'ora della tappa, per dire se trova chiuso.
+  final ({DateTime data, Duration inizio})? quando;
+
+  /// Il verdetto tenuto sul telefono (orari_delle_tappe.dart): vale finché
+  /// la scheda di Google non arriva, o senza rete.
+  final Chiusura? chiusuraSalvata;
+
+  /// Dove spostarla quando il posto è aperto, con i suoi orari.
+  final QuandoAperto<Giorno> Function(OrariDiApertura orari)? proposte;
+
+  /// Spostarla: in [altroGiorno], o lo stesso giorno se è `null`.
+  final Future<void> Function(
+    Giorno? altroGiorno,
+    Duration alle,
+    Chiusura chiusura,
+  )?
+  onSposta;
 
   @override
   State<_Dove> createState() => _DoveState();
@@ -474,6 +594,12 @@ class _DoveState extends State<_Dove> {
       );
       if (mounted && widget.tappa.placeId == id) {
         setState(() => _scheda = scheda);
+        // Gli orari arrivati qui rifanno il verdetto della giornata.
+        unawaited(
+          _servizi.archivio.orari
+              .ricorda(scheda, viaggioId: widget.viaggioId)
+              .catchError((_) {}),
+        );
       }
     } on ErroreTrolley {
       // Senza la scheda resta «Sulla mappa»: si può andare lo stesso.
@@ -652,7 +778,7 @@ class _DoveState extends State<_Dove> {
           ),
       ]);
     }
-    return Container(
+    final riquadro = Container(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       decoration: BoxDecoration(
         color: Colori.bianco,
@@ -662,6 +788,82 @@ class _DoveState extends State<_Dove> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: righe,
       ),
+    );
+    final chiusa = _chiusa(tappa, scheda);
+    if (chiusa == null) return riquadro;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [chiusa, const SizedBox(height: 12), riquadro],
+    );
+  }
+
+  /// Se a quell'ora il posto è chiuso (CR-03, passo 2; tela, 186): perché,
+  /// e dove spostarla quando è aperto. Sta sotto «Info», mai accanto alla
+  /// mappa (ADR-014). Con la scheda di Google il verdetto è quello di
+  /// adesso; senza, quello tenuto sul telefono.
+  Widget? _chiusa(Tappa tappa, SchedaPosto? scheda) {
+    final quando = widget.quando;
+    if (quando == null || tappa.statoTappa != StatoTappa.daFare) return null;
+    final chiusura = scheda == null
+        ? widget.chiusuraSalvata
+        : chiusuraDellaTappa(
+            orari: scheda.orari,
+            data: quando.data,
+            inizio: quando.inizio,
+            durata: tappa.durata,
+            chiusoPerSempre: scheda.chiusoPerSempre,
+            chiusoPerOra: scheda.chiusoPerOra,
+          );
+    if (chiusura == null) return null;
+    final giorno = giornoDellaSettimana(quando.data);
+    final inizio = switch (chiusura) {
+      Chiusura.allInizio => 'Chiuso alle ${ora(quando.inizio)} di $giorno.',
+      Chiusura.tuttoIlGiorno => '${conMaiuscola(giorno)} è chiuso.',
+      Chiusura.primaDellaFine => 'Chiude prima della fine.',
+      Chiusura.perOra => 'Chiuso per ora.',
+      Chiusura.perSempre => 'Ha chiuso per sempre.',
+    };
+    final orari = scheda?.orari;
+    final aperture = orari == null
+        ? null
+        : aperturaDelGiorno(orari, quando.data);
+    final testo = switch (chiusura) {
+      Chiusura.perOra || Chiusura.perSempre => 'Lo dice Google.',
+      _ when scheda == null =>
+        'Con la rete, qui sotto, gli orari e quando '
+            'spostarla.',
+      _ when aperture == null || aperture.isEmpty => 'Il $giorno non apre.',
+      _ =>
+        'Il $giorno è aperto '
+            '${aperture.map((a) => '${ora(a.apre)}–${ora(a.chiude)}').join(', ')}.',
+    };
+    final proposte =
+        orari == null ||
+            chiusura == Chiusura.perOra ||
+            chiusura == Chiusura.perSempre
+        ? null
+        : widget.proposte?.call(orari);
+    final sposta = widget.onSposta;
+    return Avviso(
+      fondo: Colori.crema,
+      colore: Colori.ocra,
+      icona: icona(ios: CupertinoIcons.clock, android: Icons.schedule_rounded),
+      inizio: inizio,
+      testo: testo,
+      azioni: [
+        if (proposte?.stessoGiorno case final alle? when sposta != null)
+          PulsantePiccolo(
+            etichetta: 'Mettila alle ${ora(alle)} · è aperto e libero',
+            onPressed: () => sposta(null, alle, chiusura),
+          ),
+        if (proposte?.altroGiorno case final altro? when sposta != null)
+          PulsantePiccolo(
+            etichetta:
+                'Mettila ${giornoDellaSettimana(altro.data)} alle '
+                '${ora(altro.ora)}',
+            onPressed: () => sposta(altro.giorno, altro.ora, chiusura),
+          ),
+      ],
     );
   }
 

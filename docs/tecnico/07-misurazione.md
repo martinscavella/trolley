@@ -50,7 +50,7 @@ Non essendoci esperimenti prima di costruire, **questa è l'unica verifica rimas
 | `segnalazione_ricevuta` · `segnalazione_gestita` | tipo, motivo; ore trascorse ed esito (`segnalazione_gestita`) | Sostenibilità della moderazione |
 | `interesse_piano` | quale piano | **H6** — >10% degli attivati |
 | `conflitto_mostrato` · `conflitto_risolto` | tipo di entità, scelta fatta | Salute della sincronizzazione |
-| `consumo_mappe` | ricerche, dettagli, schede, destinazioni, mezzi, tragitti, fermati | Quanto costa una persona che viaggia: il tetto per persona e per viaggio di [ADR-006](adr/006-mappe-e-percorsi.md) |
+| `consumo_mappe` | ricerche, dettagli, schede, destinazioni, mezzi, tragitti, vicini, orari, fermati | Quanto costa una persona che viaggia: il tetto per persona e per viaggio di [ADR-006](adr/006-mappe-e-percorsi.md) |
 | `permesso_posizione` | esito | **North Star** — la sorveglianza delle chiusure che non superano la verifica: fra chi non è risultato sul posto, quanti avevano detto no alla posizione |
 | `viaggio_preparato` | giorni alla partenza | **H4** — quanti viaggi si preparano per l'uso senza rete prima di partire, e quando: la metà «il resto si scarica su scelta» |
 | `dati_esportati` · `account_chiuso` | viaggi cancellati, viaggi lasciati (solo `account_chiuso`) | Salute dei diritti di [06](06-privacy-e-conformita.md): quanti scaricano i dati, quanti se ne vanno e lasciando che cosa |
@@ -63,6 +63,8 @@ Non essendoci esperimenti prima di costruire, **questa è l'unica verifica rimas
 | `partito_da_adesso` | viaggio, mezzo, se con quel mezzo si arrivava tardi | Se «Adesso» che dice quando partire fa partire davvero da lì (CR-05, regola 13 di [09](../prodotto/09-durante-il-viaggio.md)) |
 | `vista_mappa_scelta` | viaggio, la vista scelta (`dove_sei`, `giorno` o `viaggio`) e quella da cui si viene | Se la mappa che si apre su chi guarda e sulla tappa dopo serve, o la si allarga subito (CR-02, regola 8 di [08](../prodotto/08-mappa.md)) |
 | `qui_vicino_cercato` | viaggio, da dove (`adesso` o `tappa`), la scelta (`tutto`, `caffe`, `ristoranti`, `bar`), quanti locali | Se «Qui vicino» serve, e da dove si apre (CR-03, regola 9 di [08](../prodotto/08-mappa.md)) |
+| `orari_controllati` | viaggio, quanti posti chiesti, quante tappe trovano chiuso | Quanto costano gli orari delle tappe (CR-03, regola 10 di [08](../prodotto/08-mappa.md)): ogni posto è un Place Details Enterprise; e quanto spesso un programma finisce in un'ora chiusa |
+| `tappa_spostata_quando_aperta` | viaggio, perché era chiusa (`all_inizio`, `tutto_il_giorno`, `prima_della_fine`), dove (`stesso_giorno` o `altro_giorno`) | Se l'avviso sugli orari serve: quante tappe chiuse si spostano con una proposta |
 | `locale_vicino_scelto` | viaggio, da dove, che cosa (`portami` o `tappa`), che locale (`caffe`, `ristorante`, `bar`, `altro`) | Se un locale trovato diventa un posto dove si va o una tappa del viaggio |
 | `percorso_coi_mezzi` | viaggio, da dove, com'è andata, quanti passi e cambi | Se il percorso a passi coi mezzi pubblici serve, e quanto spesso Google non ne trova uno (CR-07, passo 3) |
 | `tragitto_chiesto` | viaggio, mezzo, com'è andata, se ci si sta, se la stima era giusta | Se il tempo vero di Google serve, e quanto sbaglia la stima di Trolley (CR-07, passo 2) |

@@ -135,6 +135,7 @@ class _FoglioDocumentoState extends State<FoglioDocumento> {
 
   Future<void> _scegliOra() async {
     final attuale = _ora ?? const Duration(hours: 9);
+    chiudiTastiera();
     final scelta = await AdaptiveTimePicker.show(
       context: context,
       initialTime: TimeOfDay(

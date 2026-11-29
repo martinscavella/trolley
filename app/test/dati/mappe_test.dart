@@ -574,6 +574,7 @@ void main() {
       'mezzi': 1,
       'tragitti': 0,
       'vicini': 0,
+      'orari': 0,
       'fermati': 0,
     });
     expect((prima - prima).nullo, isTrue);

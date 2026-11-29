@@ -2,6 +2,7 @@ import 'package:adaptive_platform_ui/adaptive_platform_ui.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../aspetto/pagina.dart' show chiudiTastiera;
 import '../aspetto/elementi.dart';
 import '../aspetto/formati.dart';
 import '../aspetto/movimento.dart';
@@ -45,6 +46,7 @@ class _SchermataNuovoProfiloState extends State<SchermataNuovoProfilo> {
 
   Future<void> _scegliData() async {
     final oggi = DateTime.now();
+    chiudiTastiera();
     final scelta = await AdaptiveDatePicker.show(
       context: context,
       initialDate: _nascita ?? DateTime(oggi.year - 30, oggi.month, oggi.day),
