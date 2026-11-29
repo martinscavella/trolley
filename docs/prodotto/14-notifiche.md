@@ -18,7 +18,7 @@ Ricordarsi di Trolley nei momenti giusti — che su un'app usata poche volte l'a
 | Richiesta di collegamento ricevuta o accettata | — | Sì |
 | Messaggio ricevuto da una persona collegata | — | Sì |
 | La parte pubblica è disponibile | Una volta, all'uscita della seconda ondata | — |
-| È ora di partire per la tappa dopo | "Parti fra 10 min per Nyhavn · 25 min a piedi", dal tragitto previsto ([09](09-durante-il-viaggio.md), regola 15). Da costruire | Sì |
+| È ora di partire per la tappa dopo | "Parti fra 10 min per Nyhavn · 25 min a piedi", dal tragitto previsto ([09](09-durante-il-viaggio.md), regola 15). Costruita il 29 novembre 2026 | Sì |
 | Con la posizione «sempre»: l'ora di partire da dove sei, l'arrivo a una tappa, la guida vicino a un luogo, i locali aperti all'ora dei pasti | [09](09-durante-il-viaggio.md), regola 16. Da costruire | Sì, ognuna |
 
 ---
@@ -60,6 +60,7 @@ La prima parte: i promemoria che il telefono si programma da solo, dalla copia, 
 |---|---|---|
 | Prima di partire | Due giorni prima alle 18, o il giorno prima; solo se manca qualcosa | Prima di partire |
 | Tappe da segnare | Alle 21 dei giorni di viaggio con tappe ancora da fare | La giornata |
+| È ora di partire | Dieci minuti prima dell'ora di partire per una tappa da fare: il suo inizio meno il tragitto dalla tappa prima, col mezzo scelto. A qualsiasi ora, perché è l'ora della tappa (dal 29 novembre 2026, CR-05) | «Adesso» |
 | Idee che scadono | Alle 10 del giorno in cui compare il sollecito; al massimo una al giorno | L'idea |
 | Un anno fa | Alle 10, un anno dopo l'ultimo giorno | Il riepilogo |
 

@@ -193,14 +193,13 @@ class Promemoria {
     final giorni = await (_db.select(
       _db.giorni,
     )..where((g) => g.viaggioId.isIn(ids) & g.eliminatoIl.isNull())).get();
-    final daFare =
-        await (_db.select(_db.tappe)..where(
-              (t) =>
-                  t.viaggioId.isIn(ids) &
-                  t.eliminatoIl.isNull() &
-                  t.stato.equals(StatoTappa.daFare.codice),
-            ))
-            .get();
+    final tappe = await (_db.select(
+      _db.tappe,
+    )..where((t) => t.viaggioId.isIn(ids) & t.eliminatoIl.isNull())).get();
+    final daFare = [
+      for (final t in tappe)
+        if (t.statoTappa == StatoTappa.daFare) t,
+    ];
     final voci = await (_db.select(
       _db.vociLista,
     )..where((v) => v.viaggioId.isIn(ids) & v.eliminatoIl.isNull())).get();
@@ -249,13 +248,15 @@ class Promemoria {
                   creataIl: x.creata,
                 ),
           ], io: io);
+          final stato = v.statoA(adesso);
+          final oggi = soloData(adesso);
           return ViaggioPerLeNotifiche(
             id: v.id,
-            stato: v.statoA(adesso),
+            stato: stato,
             citta: v.destinazioneCitta,
             inizio: v.inizio,
             fine: v.fine,
-            scadenza: v.statoA(adesso) == StatoViaggio.idea ? v.scadenza : null,
+            scadenza: stato == StatoViaggio.idea ? v.scadenza : null,
             importato: v.importato,
             mancano: valigia.mancano.length,
             diNessuno: valigia.diNessuno,
@@ -266,6 +267,33 @@ class Promemoria {
                 if (g.viaggioId == v.id)
                   if (leggiData(g.data) case final data?)
                     (id: g.id, data: data, daSegnare: daSegnare[g.id] ?? 0),
+            ],
+            // L'ora di partire (CR-05): dai giorni da oggi in poi, con le
+            // tappe al loro posto sulla linea del tempo, come in «Adesso».
+            partenze: [
+              if (stato == StatoViaggio.definito ||
+                  stato == StatoViaggio.inCorso)
+                for (final g in giorni)
+                  if (g.viaggioId == v.id)
+                    if (leggiData(g.data) case final data?
+                        when !data.isBefore(oggi))
+                      ...partenzeDelGiorno(
+                        giornoId: g.id,
+                        data: data,
+                        tappe: [
+                          for (final c in tappeDelGiorno(g, tappe))
+                            (
+                              id: c.tappa.id,
+                              titolo: c.tappa.titolo,
+                              inizio: c.inizio,
+                              fine: c.fine,
+                              daFare: c.tappa.statoTappa == StatoTappa.daFare,
+                              saltata: c.tappa.statoTappa == StatoTappa.saltata,
+                              mezzo: c.tappa.mezzoTappa,
+                              posto: c.tappa.posto,
+                            ),
+                        ],
+                      ),
             ],
           );
         }(),

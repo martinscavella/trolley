@@ -54,6 +54,22 @@ enum Mezzo {
   }
 }
 
+/// Il nome, come titolo di una scelta: «A piedi», «Con i mezzi».
+String nomeMezzo(Mezzo m) => switch (m) {
+  Mezzo.aPiedi => 'A piedi',
+  Mezzo.bici => 'In bici',
+  Mezzo.mezzi => 'Con i mezzi',
+  Mezzo.monopattino => 'Monopattino',
+  Mezzo.auto => 'In auto',
+  Mezzo.taxi => 'In taxi',
+};
+
+/// Il nome dentro una frase: «ci vai a piedi», «in monopattino».
+String mezzoInFrase(Mezzo m) => switch (m) {
+  Mezzo.monopattino => 'in monopattino',
+  _ => nomeMezzo(m).toLowerCase(),
+};
+
 /// Quanto la strada è più lunga della linea d'aria, in città.
 const allungamento = 1.3;
 

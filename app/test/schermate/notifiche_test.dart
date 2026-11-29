@@ -4,6 +4,7 @@ import 'package:adaptive_platform_ui/adaptive_platform_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trolley/dominio/notifiche.dart';
+import 'package:trolley/schermate/adesso.dart';
 import 'package:trolley/schermate/giornata.dart';
 import 'package:trolley/schermate/impostazioni.dart';
 import 'package:trolley/schermate/notifiche.dart';
@@ -77,6 +78,7 @@ void main() {
       for (final riga in [
         'Prima di partire',
         'Tappe da segnare',
+        'È ora di partire',
         'Idee che scadono',
         'Un anno fa',
       ]) {
@@ -216,6 +218,18 @@ void main() {
         find.byType(SchermataGiornata),
       );
       expect((giornata.viaggioId, giornata.giornoId), ('v', 'g'));
+    });
+
+    testWidgets('l\'ora di partire: «Adesso» (CR-05)', (tester) async {
+      await tocca(tester, (
+        tipo: TipoNotifica.oraDiPartire,
+        viaggioId: 'v',
+        giornoId: 'g',
+      ));
+      expect(
+        tester.widget<SchermataAdesso>(find.byType(SchermataAdesso)).viaggioId,
+        'v',
+      );
     });
 
     testWidgets('un\'idea che scade: l\'idea', (tester) async {

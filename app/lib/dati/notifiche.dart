@@ -147,6 +147,7 @@ class NotificheDelTelefono implements Notifiche {
   static const _canali = {
     TipoNotifica.primaDiPartire: 'Prima di partire',
     TipoNotifica.tappeDaSegnare: 'Tappe da segnare',
+    TipoNotifica.oraDiPartire: 'È ora di partire',
     TipoNotifica.ideaCheScade: 'Idee che scadono',
     TipoNotifica.unAnnoFa: 'Un anno fa',
   };

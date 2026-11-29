@@ -13,6 +13,7 @@ import '../aspetto/testi.dart';
 import '../dati/promemoria.dart';
 import '../dominio/notifiche.dart';
 import '../servizi.dart';
+import 'adesso.dart';
 import 'giornata.dart';
 import 'prima_di_partire.dart';
 import 'riepilogo.dart';
@@ -32,6 +33,11 @@ const _righe = [
     'La sera, se ne resta qualcuna',
   ),
   (
+    TipoNotifica.oraDiPartire,
+    'È ora di partire',
+    'Dieci minuti prima, dal tragitto fra le tappe',
+  ),
+  (
     TipoNotifica.ideaCheScade,
     'Idee che scadono',
     'Una volta per idea, al massimo una al giorno',
@@ -41,6 +47,7 @@ const _righe = [
 
 const _notte =
     'Di notte non arriva niente: i promemoria partono fra le 10 e le 21. '
+    '«È ora di partire» arriva all\'ora delle tue tappe. '
     'Mentre sei in viaggio arrivano solo quelli del viaggio.';
 
 /// Le notifiche, una per una (tela, 83). Prima di accenderle (119), o
@@ -429,8 +436,8 @@ Future<void> proponiLeNotifiche(
 }
 
 /// Dove porta una notifica toccata (14, regola 7): Prima di partire, la
-/// giornata con le tappe da segnare, l'idea, il riepilogo. Sopra l'elenco
-/// dei viaggi, come un invito.
+/// giornata con le tappe da segnare, «Adesso» per partire, l'idea, il
+/// riepilogo. Sopra l'elenco dei viaggi, come un invito.
 void apriDaNotifica(NavigatorState navigatore, DovePorta dove) {
   final id = dove.viaggioId;
   final giorno = dove.giornoId;
@@ -440,6 +447,7 @@ void apriDaNotifica(NavigatorState navigatore, DovePorta dove) {
       viaggioId: id,
       giornoId: giorno,
     ),
+    TipoNotifica.oraDiPartire => SchermataAdesso(viaggioId: id),
     TipoNotifica.unAnnoFa => SchermataRiepilogo(viaggioId: id),
     _ => SchermataViaggio(viaggioId: id),
   };

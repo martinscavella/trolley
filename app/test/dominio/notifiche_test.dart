@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:trolley/dominio/mappa.dart';
 import 'package:trolley/dominio/notifiche.dart';
 import 'package:trolley/dominio/stato_viaggio.dart';
+import 'package:trolley/dominio/tragitti.dart';
 
 void main() {
   // Venerdì 16 ottobre 2026, a mezzogiorno.
@@ -259,7 +261,9 @@ void main() {
 
     test('mai di notte: fra le 10 e le 21', () {
       for (final t in TipoNotifica.values) {
-        expect(t.ora.inHours, inInclusiveRange(10, 21));
+        // Tranne l'ora di partire, che segue le tappe della persona.
+        if (t == TipoNotifica.oraDiPartire) continue;
+        expect(t.ora!.inHours, inInclusiveRange(10, 21));
       }
     });
 
@@ -295,6 +299,191 @@ void main() {
       for (final testo in [null, '', 'altro|v', 'un_anno_fa', 'un_anno_fa|']) {
         expect(leggiDovePorta(testo), isNull, reason: testo);
       }
+    });
+  });
+  group("l'ora di partire (CR-05, regola 15)", () {
+    // Due posti a Porto a circa 800 m: Torre dos Clérigos e Ribeira.
+    const torre = (lat: 41.1457, lon: -8.6146);
+    const ribeira = (lat: 41.1405, lon: -8.6110);
+
+    TappaPerLaPartenza tappa(
+      String id, {
+      required int dalle,
+      int perOre = 1,
+      bool daFare = true,
+      bool saltata = false,
+      Mezzo? mezzo = Mezzo.aPiedi,
+      ({double lat, double lon})? posto = ribeira,
+    }) => (
+      id: id,
+      titolo: id == 't' ? 'Torre dos Clérigos' : id,
+      inizio: Duration(hours: dalle),
+      fine: Duration(hours: dalle + perOre),
+      daFare: daFare,
+      saltata: saltata,
+      mezzo: mezzo,
+      posto: posto,
+    );
+
+    // Come lo legge la copia: a mezzanotte UTC.
+    final giorno = DateTime.utc(2026, 10, 17);
+
+    test('il tragitto dalla tappa prima, col mezzo scelto', () {
+      final p = partenzeDelGiorno(
+        giornoId: 'g',
+        data: giorno,
+        tappe: [
+          tappa('t', dalle: 13, posto: torre),
+          tappa('Ribeira', dalle: 15),
+        ],
+      ).single;
+      expect(p.tappaId, 'Ribeira');
+      expect(p.da, 'Torre dos Clérigos');
+      expect(p.inizio, DateTime(2026, 10, 17, 15));
+      expect(p.mezzo, Mezzo.aPiedi);
+      expect(p.tragitto, Mezzo.aPiedi.stima(distanzaInMetri(torre, ribeira)));
+    });
+
+    test('senza tappa prima, mezzo o posto non si sa quando partire', () {
+      List<PartenzaDaAvvisare> con(List<TappaPerLaPartenza> t) =>
+          partenzeDelGiorno(giornoId: 'g', data: giorno, tappe: t);
+      expect(con([tappa('Ribeira', dalle: 15)]), isEmpty);
+      expect(
+        con([
+          tappa('t', dalle: 13, posto: torre),
+          tappa('Ribeira', dalle: 15, mezzo: null),
+        ]),
+        isEmpty,
+      );
+      expect(
+        con([tappa('t', dalle: 13, posto: null), tappa('Ribeira', dalle: 15)]),
+        isEmpty,
+      );
+    });
+
+    test('non per una tappa già segnata, né a 150 m dalla prima', () {
+      expect(
+        partenzeDelGiorno(
+          giornoId: 'g',
+          data: giorno,
+          tappe: [
+            tappa('t', dalle: 13, posto: torre),
+            tappa('Ribeira', dalle: 15, daFare: false),
+          ],
+        ),
+        isEmpty,
+      );
+      expect(
+        partenzeDelGiorno(
+          giornoId: 'g',
+          data: giorno,
+          tappe: [tappa('t', dalle: 13), tappa('Ribeira', dalle: 15)],
+        ),
+        isEmpty,
+      );
+    });
+
+    test('una saltata non conta: si parte da quella prima', () {
+      final p = partenzeDelGiorno(
+        giornoId: 'g',
+        data: giorno,
+        tappe: [
+          tappa('t', dalle: 11, posto: torre),
+          tappa('Saltata', dalle: 13, saltata: true, daFare: false),
+          tappa('Ribeira', dalle: 15),
+        ],
+      ).single;
+      expect(p.da, 'Torre dos Clérigos');
+    });
+
+    ViaggioPerLeNotifiche conPartenza(DateTime inizio) => ViaggioPerLeNotifiche(
+      id: 'porto',
+      stato: StatoViaggio.inCorso,
+      partenze: [
+        (
+          tappaId: 'r',
+          giornoId: 'g',
+          titolo: 'Ribeira',
+          da: 'Torre dos Clérigos',
+          inizio: inizio,
+          mezzo: Mezzo.aPiedi,
+          tragitto: const Duration(minutes: 15),
+        ),
+      ],
+    );
+
+    test('dieci minuti prima dell\'ora di partire, e porta ad Adesso', () {
+      final n = notificheDa([
+        conPartenza(DateTime(2026, 10, 16, 15)),
+      ], adesso: adesso).single;
+      expect(n.tipo, TipoNotifica.oraDiPartire);
+      expect(n.quando, DateTime(2026, 10, 16, 14, 35));
+      expect(n.titolo, 'Parti fra 10 min per Ribeira');
+      expect(
+        n.testo,
+        '15 min a piedi da Torre dos Clérigos. Comincia alle 15:00.',
+      );
+      expect(n.dovePorta, (
+        tipo: TipoNotifica.oraDiPartire,
+        viaggioId: 'porto',
+        giornoId: 'g',
+      ));
+    });
+
+    test('a qualsiasi ora, ma mai quando è già passata', () {
+      expect(
+        notificheDa([
+          conPartenza(DateTime(2026, 10, 17, 7)),
+        ], adesso: adesso).single.quando,
+        DateTime(2026, 10, 17, 6, 35),
+      );
+      expect(
+        notificheDa([
+          conPartenza(DateTime(2026, 10, 16, 12, 20)),
+        ], adesso: adesso),
+        isEmpty,
+      );
+    });
+
+    test('si spegne da sola, e non riparte', () {
+      final v = conPartenza(DateTime(2026, 10, 16, 15));
+      expect(
+        notificheDa([v], adesso: adesso, spente: {TipoNotifica.oraDiPartire}),
+        isEmpty,
+      );
+      final n = notificheDa([v], adesso: adesso).single;
+      expect(notificheDa([v], adesso: adesso, arrivate: {n.chiave}), isEmpty);
+      // Se la tappa cambia ora, è un'altra notifica.
+      expect(
+        notificheDa(
+          [conPartenza(DateTime(2026, 10, 16, 16))],
+          adesso: adesso,
+          arrivate: {n.chiave},
+        ),
+        hasLength(1),
+      );
+    });
+
+    test('con i mezzi o in bici, nelle parole', () {
+      final n = notificheDa([
+        ViaggioPerLeNotifiche(
+          id: 'porto',
+          stato: StatoViaggio.inCorso,
+          partenze: [
+            (
+              tappaId: 'r',
+              giornoId: 'g',
+              titolo: 'Serralves',
+              da: 'Ribeira',
+              inizio: DateTime(2026, 10, 16, 16),
+              mezzo: Mezzo.mezzi,
+              tragitto: const Duration(minutes: 70),
+            ),
+          ],
+        ),
+      ], adesso: adesso).single;
+      expect(n.testo, '1 h 10 con i mezzi da Ribeira. Comincia alle 16:00.');
+      expect(n.quando, DateTime(2026, 10, 16, 14, 40));
     });
   });
 }

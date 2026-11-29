@@ -137,6 +137,63 @@ void main() {
     },
   );
 
+  test('l\'ora di partire dalla copia: dieci minuti prima, dal tragitto '
+      'fra le tappe; segnata la tappa, non c\'è più (CR-05)', () async {
+    ambiente.notifiche.attive = true;
+    ambiente.server
+      ..viaggi.add(
+        rigaViaggio('v', stato: 'definito', inizio: fra(0), fine: fra(1)),
+      )
+      ..partecipazioni.add(rigaPartecipazione('v'))
+      ..giorni.add(rigaGiorno('v', fra(0), '09:00:00', '22:00:00', id: 'g'))
+      ..tappe.addAll([
+        rigaDiTappa(
+          'torre',
+          viaggio: 'v',
+          giorno: 'g',
+          titolo: 'Torre dos Clérigos',
+          ora: '13:00:00',
+          durata: 60,
+          lat: 41.1457,
+          lon: -8.6146,
+        ),
+        rigaDiTappa(
+          'ribeira',
+          viaggio: 'v',
+          giorno: 'g',
+          ordine: 2,
+          titolo: 'Ribeira',
+          ora: '15:00:00',
+          durata: 60,
+          lat: 41.1405,
+          lon: -8.6110,
+          mezzo: 'a_piedi',
+        ),
+      ]);
+    await ambiente.accedi();
+    await ambiente.archivio.aggiornaCopia();
+
+    await promemoria.ripianifica();
+    final partire = [
+      for (final n in programmate())
+        if (n.tipo == TipoNotifica.oraDiPartire) n,
+    ];
+    final [n] = partire;
+    expect(n.quando, alle(0, 14).add(const Duration(minutes: 35)));
+    expect(n.titolo, 'Parti fra 10 min per Ribeira');
+    expect(n.testo, startsWith('15 min a piedi da Torre dos Clérigos'));
+    expect(n.dovePorta.giornoId, 'g');
+
+    await (ambiente.db.update(ambiente.db.tappe)
+          ..where((t) => t.id.equals('ribeira')))
+        .write(const TappeCompanion(stato: Value('completata')));
+    await promemoria.ripianifica();
+    expect(
+      programmate().where((n) => n.tipo == TipoNotifica.oraDiPartire),
+      isEmpty,
+    );
+  });
+
   test(
     'le tappe di oggi segnate tutte tolgono il promemoria della sera',
     () async {

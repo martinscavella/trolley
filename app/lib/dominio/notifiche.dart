@@ -1,17 +1,25 @@
 /// Le notifiche (14-notifiche.md; tela, 82–84, 119, 120). Per ora sono i
 /// promemoria che il telefono si programma da solo, dalla copia: prima di
-/// partire, le tappe da segnare, le idee che scadono, un anno fa. Quando
+/// partire, le tappe da segnare, l'ora di partire per una tappa (CR-05), le
+/// idee che scadono, un anno fa. Quando
 /// partono, che cosa dicono e dove portano stanno qui, in un posto solo: una
 /// notifica non ha una schermata sua dove mettere le parole.
 library;
 
+import 'adesso.dart' show Partenza;
 import 'calendario.dart';
+import 'mappa.dart';
 import 'partenza.dart';
 import 'stato_viaggio.dart';
+import 'tragitti.dart';
 
 enum TipoNotifica {
   primaDiPartire('prima_di_partire', Duration(hours: 18)),
   tappeDaSegnare('tappe_da_segnare', Duration(hours: 21)),
+
+  /// «Parti fra 10 min per Nyhavn» (09, regola 15): all'ora della tappa, non
+  /// a un'ora del giorno.
+  oraDiPartire('ora_di_partire', null),
   ideaCheScade('idea_che_scade', Duration(hours: 10)),
   unAnnoFa('un_anno_fa', Duration(hours: 10));
 
@@ -21,8 +29,9 @@ enum TipoNotifica {
   final String codice;
 
   /// L'ora del giorno a cui parte: fra le 10 e le 21, mai di notte (14,
-  /// regola 6).
-  final Duration ora;
+  /// regola 6). `null` per l'ora di partire, che segue il programma della
+  /// persona: è lei che ha messo una tappa alle 7.
+  final Duration? ora;
 
   /// Mentre un viaggio è in corso arrivano solo le notifiche di quel viaggio:
   /// le idee e gli anni fa aspettano che finisca (14, casi limite). Prima di
@@ -48,6 +57,7 @@ class ViaggioPerLeNotifiche {
     this.documenti = 0,
     this.traguardi = 0,
     this.giorni = const [],
+    this.partenze = const [],
   });
 
   final String id;
@@ -75,6 +85,95 @@ class ViaggioPerLeNotifiche {
 
   /// I giorni del viaggio, con quante tappe restano da segnare.
   final List<({String id, DateTime data, int daSegnare})> giorni;
+
+  /// Le tappe per cui si sa quando partire (partenzeDelGiorno).
+  final List<PartenzaDaAvvisare> partenze;
+}
+
+// ─── L'ora di partire (CR-05; 09, regola 15) ────────────────────────────
+
+/// Quanto prima dell'ora di partire arriva la notifica: «Parti fra 10 min».
+const preavvisoPartenza = Duration(minutes: 10);
+
+/// Una tappa da fare per cui il telefono sa quando partire: il tragitto
+/// dalla tappa prima, con il mezzo scelto.
+typedef PartenzaDaAvvisare = ({
+  String tappaId,
+  String giornoId,
+  String titolo,
+
+  /// La tappa da cui si parte.
+  String da,
+
+  /// Quando comincia, nell'ora del telefono.
+  DateTime inizio,
+  Mezzo mezzo,
+  Duration tragitto,
+});
+
+/// Una tappa di una giornata, vista dalla notifica per partire.
+typedef TappaPerLaPartenza = ({
+  String id,
+  String titolo,
+  Duration inizio,
+  Duration fine,
+  bool daFare,
+  bool saltata,
+  Mezzo? mezzo,
+  Coordinate? posto,
+});
+
+/// Le tappe da fare del giorno [data] per cui si sa quando partire: quelle
+/// con il mezzo, il posto e una tappa prima con il posto. Il tragitto è la
+/// stima di Trolley dalla tappa prima (ADR-015), come in «Adesso» quando il
+/// telefono non sa dove si è: con il telefono in tasca non lo sa. Senza
+/// tappa prima, mezzo o posto non si sa quando partire, e la notifica non
+/// c'è: «Adesso» lo dice con «Come ci vai?». Entro 150 m non si parte.
+List<PartenzaDaAvvisare> partenzeDelGiorno({
+  required String giornoId,
+  required DateTime data,
+  required List<TappaPerLaPartenza> tappe,
+}) {
+  final perId = {for (final t in tappe) t.id: t};
+  // Il giorno del calendario, all'ora del telefono: le date della copia
+  // sono a mezzanotte UTC, le tappe all'ora del posto.
+  DateTime alle(Duration ora) => DateTime(
+    data.year,
+    data.month,
+    data.day,
+    ora.inHours,
+    ora.inMinutes % 60,
+  );
+  return [
+    for (final tragitto in tragittiDelGiorno([
+      for (final t in tappe)
+        (
+          id: t.id,
+          inizio: t.inizio,
+          fine: t.fine,
+          saltata: t.saltata,
+          mezzo: t.mezzo,
+          posto: t.posto,
+        ),
+    ]))
+      if ((perId[tragitto.aId], perId[tragitto.daId]) case (final a?, final da?)
+          when a.daFare)
+        if (Partenza(
+              inizio: a.inizio,
+              mezzo: a.mezzo,
+              metri: tragitto.metri,
+            ).tragitto
+            case final durata? when durata > Duration.zero)
+          (
+            tappaId: a.id,
+            giornoId: giornoId,
+            titolo: a.titolo,
+            da: da.titolo,
+            inizio: alle(a.inizio),
+            mezzo: a.mezzo!,
+            tragitto: durata,
+          ),
+  ];
 }
 
 /// Dove porta una notifica toccata: sempre un posto preciso, mai l'elenco
@@ -190,7 +289,7 @@ List<Notifica> notificheDa(
     final quando = _primoMomento(
       dal: dal,
       al: al,
-      ora: tipo.ora,
+      ora: tipo.ora!,
       adesso: adesso,
       aspetta: tipo.aspettaIlViaggio ? inViaggio : const {},
       occupati: occupati,
@@ -247,6 +346,29 @@ List<Notifica> notificheDa(
                         'tocco.'
                   : 'Restano ${g.daSegnare} tappe da segnare: fatta o saltata, '
                         'un tocco ciascuna.',
+            ),
+          );
+        }
+        for (final p in v.partenze) {
+          const tipo = TipoNotifica.oraDiPartire;
+          final quando = p.inizio.subtract(p.tragitto + preavvisoPartenza);
+          final chiave =
+              'ora_di_partire:${p.tappaId}:${quando.toUtc().toIso8601String()}';
+          if (spente.contains(tipo) ||
+              arrivate.contains(chiave) ||
+              !quando.isAfter(adesso)) {
+            continue;
+          }
+          notifiche.add(
+            Notifica(
+              chiave: chiave,
+              tipo: tipo,
+              quando: quando,
+              titolo: 'Parti fra ${_durata(preavvisoPartenza)} per ${p.titolo}',
+              testo:
+                  '${_durata(p.tragitto)} ${mezzoInFrase(p.mezzo)} da '
+                  '${p.da}. Comincia alle ${_ora(p.inizio)}.',
+              dovePorta: (tipo: tipo, viaggioId: v.id, giornoId: p.giornoId),
             ),
           );
         }
@@ -362,3 +484,16 @@ String _cosaManca(int mancano, int diNessuno, int documenti) {
       : '${parti.sublist(0, parti.length - 1).join(', ')} e ${parti.last}';
   return '${frase[0].toUpperCase()}${frase.substring(1)}.';
 }
+
+/// «25 min», «1 h 10».
+String _durata(Duration d) {
+  final (ore, minuti) = (d.inHours, d.inMinutes % 60);
+  if (ore == 0) return '$minuti min';
+  if (minuti == 0) return '$ore h';
+  return '$ore h ${minuti.toString().padLeft(2, '0')}';
+}
+
+/// «15:00».
+String _ora(DateTime d) =>
+    '${d.hour.toString().padLeft(2, '0')}:'
+    '${d.minute.toString().padLeft(2, '0')}';
