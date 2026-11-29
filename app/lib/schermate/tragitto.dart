@@ -35,6 +35,10 @@ enum DaDove {
 
   /// Durante la guida.
   guida,
+
+  /// Da «Adesso»: «Come ci vai?», o il mezzo più veloce quando non si
+  /// arriva in tempo (CR-05).
+  adesso,
 }
 
 /// `tragitto_sistemato` (07): il mezzo scelto e quello di prima, da dove, e
@@ -402,11 +406,17 @@ class FoglioMezzoDellaGuida extends StatelessWidget {
     required this.a,
     required this.scelto,
     this.metri,
+    this.da,
   });
 
   /// Il titolo della tappa.
   final String a;
-  final Mezzo scelto;
+
+  /// `null` se la tappa non ha ancora un mezzo (da «Adesso»).
+  final Mezzo? scelto;
+
+  /// Da dove: «da dove sei», o «da» la tappa prima.
+  final String? da;
 
   /// Da dove si è alla tappa, in linea d'aria; `null` se non si sa.
   final double? metri;
@@ -418,7 +428,7 @@ class FoglioMezzoDellaGuida extends StatelessWidget {
     children: [
       Text(
         [
-          'A $a, da dove sei',
+          'A $a, ${da ?? 'da dove sei'}',
           if (metri != null) '${distanza(metri!)} in linea d\'aria',
         ].join(' · '),
         style: Testi.corpo.copyWith(color: Colori.ardesia),
@@ -437,8 +447,10 @@ class FoglioMezzoDellaGuida extends StatelessWidget {
       ),
       const SizedBox(height: 12),
       Text(
-        'Cambiandolo la strada si ricalcola, e il mezzo resta nella tappa '
-        'per tutti quelli del viaggio.',
+        scelto == null
+            ? 'Il mezzo resta nella tappa per tutti quelli del viaggio.'
+            : 'Cambiandolo la strada si ricalcola, e il mezzo resta nella '
+                  'tappa per tutti quelli del viaggio.',
         style: Testi.didascalia.copyWith(color: Colori.grafite),
       ),
     ],

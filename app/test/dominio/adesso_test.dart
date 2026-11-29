@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trolley/dominio/adesso.dart';
+import 'package:trolley/dominio/tragitti.dart';
 
 /// Una tappa come la guarda «adesso».
 typedef _Tappa = ({String nome, Duration? ora, int minuti, bool fatta});
@@ -162,6 +163,59 @@ void main() {
 
     test('nessuno in corso, niente', () {
       expect(viaggioDiAdesso(inCorso: const [], sceltoOggi: 'a'), isNull);
+    });
+  });
+
+  group('quando partire (CR-05)', () {
+    // 1500 m in linea d'aria: a piedi 30 minuti, in bici 10, coi mezzi 20.
+    final aPiedi = Partenza(
+      inizio: _alle(15),
+      mezzo: Mezzo.aPiedi,
+      metri: 1500,
+    );
+
+    test("l'ora di partire è l'inizio meno il tragitto; un quarto d'ora "
+        'prima è imminente', () {
+      expect(aPiedi.tragitto, const Duration(minutes: 30));
+      expect(aPiedi.alle, _alle(14, 30));
+      expect(aPiedi.imminente(_alle(14, 14)), isFalse);
+      expect(aPiedi.imminente(_alle(14, 15)), isTrue);
+      expect(aPiedi.fra(_alle(14, 20)), const Duration(minutes: 10));
+      expect(aPiedi.fra(_alle(14, 40)), Duration.zero);
+    });
+
+    test("senza mezzo o senza posto si parte all'inizio", () {
+      for (final p in [
+        Partenza(inizio: _alle(15), metri: 1500),
+        Partenza(inizio: _alle(15), mezzo: Mezzo.aPiedi),
+      ]) {
+        expect(p.tragitto, isNull);
+        expect(p.alle, _alle(15));
+        expect(p.imminente(_alle(14, 45)), isTrue);
+        expect(p.nonArrivi(_alle(14, 59)), isFalse);
+        expect(p.piuVeloce(_alle(14, 59)), isNull);
+      }
+    });
+
+    test('già lì non c\'è tragitto, anche senza mezzo', () {
+      final p = Partenza(inizio: _alle(15), metri: 100);
+      expect(p.giaQui, isTrue);
+      expect(p.tragitto, Duration.zero);
+      expect(p.alle, _alle(15));
+    });
+
+    test('se non si arriva, il mezzo più veloce che ci arriva', () {
+      expect(aPiedi.nonArrivi(_alle(14, 20)), isFalse);
+      expect(aPiedi.piuVeloce(_alle(14, 20)), isNull);
+      expect(aPiedi.nonArrivi(_alle(14, 40)), isTrue);
+      expect(aPiedi.arrivo(_alle(14, 40)), _alle(15, 10));
+      // Bici, monopattino, auto e taxi ci mettono 10 minuti: il primo.
+      expect(aPiedi.piuVeloce(_alle(14, 40)), Mezzo.bici);
+    });
+
+    test('se non ci arriva nessuno, nessuna proposta', () {
+      expect(aPiedi.nonArrivi(_alle(14, 55)), isTrue);
+      expect(aPiedi.piuVeloce(_alle(14, 55)), isNull);
     });
   });
 }

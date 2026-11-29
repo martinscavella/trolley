@@ -2244,6 +2244,16 @@ class PosizioneFinta implements Posizione {
   @override
   Stream<Coordinate> segui() => _posizioni.stream;
 
+  final _daLontano = StreamController<Coordinate>.broadcast();
+
+  /// Il telefono si è spostato di almeno 300 metri, in [p].
+  void spostati(Coordinate p) => _daLontano.add(p);
+
+  bool get seguitaDaLontano => _daLontano.hasListener;
+
+  @override
+  Stream<Coordinate> seguiDaLontano() => _daLontano.stream;
+
   Future<void> chiudi() => _posizioni.close();
 }
 

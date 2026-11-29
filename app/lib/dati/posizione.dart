@@ -42,6 +42,11 @@ abstract interface class Posizione {
   /// Le posizioni man mano che ci si muove, finché qualcuno ascolta.
   Stream<Coordinate> segui();
 
+  /// Dove si è a circa 100 metri, di nuovo ogni volta che ci si sposta di
+  /// 300, finché qualcuno ascolta: per il tragitto da dove si è in
+  /// «Adesso» (09, regola 14). Costa meno batteria di [segui].
+  Stream<Coordinate> seguiDaLontano();
+
   /// Dove punta il telefono, in gradi dal nord in senso orario, finché
   /// qualcuno ascolta. Niente se il telefono non ha la bussola.
   Stream<double> direzione();
@@ -115,6 +120,31 @@ class PosizioneDelTelefono implements Posizione {
       ),
     ).map((p) => (lat: p.latitude, lon: p.longitude));
   }
+
+  @override
+  Stream<Coordinate> seguiDaLontano() async* {
+    try {
+      final ultima = await Geolocator.getLastKnownPosition();
+      if (ultima != null &&
+          DateTime.now().difference(ultima.timestamp) < _recente &&
+          ultima.accuracy <= 300) {
+        yield (lat: ultima.latitude, lon: ultima.longitude);
+      }
+    } on Object {
+      // Non la sa: si aspetta il segnale.
+    }
+    yield* Geolocator.getPositionStream(
+      locationSettings: AppleSettings(
+        accuracy: LocationAccuracy.medium,
+        distanceFilter: 300,
+        pauseLocationUpdatesAutomatically: false,
+        allowBackgroundLocationUpdates: false,
+      ),
+    ).map((p) => (lat: p.latitude, lon: p.longitude));
+  }
+
+  /// Quanto vecchia può essere una posizione già nota per il tragitto.
+  static const _recente = Duration(minutes: 10);
 
   /// Quanto vecchia può essere una posizione già nota per partire da lì.
   static const _fresca = Duration(minutes: 1);

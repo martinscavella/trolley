@@ -8,6 +8,7 @@ import '../aspetto/barra.dart';
 import '../aspetto/biglietto.dart';
 import '../aspetto/elementi.dart';
 import '../aspetto/formati.dart';
+import '../aspetto/mezzi.dart';
 import '../aspetto/movimento.dart';
 import '../aspetto/pagina.dart';
 import '../aspetto/percorso.dart';
@@ -17,17 +18,22 @@ import '../aspetto/testi.dart';
 import '../dati/archivio.dart';
 import '../dati/database.dart';
 import '../dati/lettura.dart';
+import '../dati/posizione.dart';
 import '../dominio/adesso.dart';
 import '../dominio/calendario.dart';
 import '../dominio/divisione.dart';
 import '../dominio/documenti.dart';
+import '../dominio/mappa.dart';
 import '../dominio/stato_viaggio.dart';
 import '../dominio/tappe.dart';
+import '../dominio/tragitti.dart';
 import '../dominio/valute.dart';
+import '../misurazione/misurazione.dart';
 import '../servizi.dart';
 import 'dettaglio_tappa.dart';
 import 'con_la_rete.dart';
 import 'documenti.dart';
+import 'gesti_mappa.dart';
 import 'gesti_spesa.dart';
 import 'gesti_tappa.dart';
 import 'salta.dart';
@@ -35,6 +41,7 @@ import 'giornata.dart';
 import 'permesso_posizione.dart';
 import 'spese.dart';
 import 'tappa.dart';
+import 'tragitto.dart';
 import 'viaggio.dart';
 
 /// Con un viaggio in corso l'app si apre su «adesso», non sull'elenco (09,
@@ -116,6 +123,11 @@ class _SchermataAdessoState extends State<SchermataAdesso>
   late Stream<List<OperazioneInCoda>> _coda;
   Timer? _minuto;
   bool _avviata = false;
+
+  /// Dove si è, a circa 100 metri, per il tragitto alla tappa (09, regola
+  /// 14): resta sul telefono, e si segue solo finché «Adesso» è aperta.
+  Coordinate? _qui;
+  StreamSubscription<Coordinate>? _daLontano;
   _Vista _vista = _Vista.adesso;
 
   @override
@@ -146,6 +158,7 @@ class _SchermataAdessoState extends State<SchermataAdesso>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _minuto?.cancel();
+    unawaited(_daLontano?.cancel());
     super.dispose();
   }
 
@@ -175,6 +188,23 @@ class _SchermataAdessoState extends State<SchermataAdesso>
       viaggio: viaggio,
       chiedi: chiedi,
       orologio: widget.orologio,
+    );
+    await _seguiDaLontano();
+  }
+
+  /// Con il permesso, dove si è per il tragitto: si segue a grandi passi,
+  /// di nuovo ogni 300 metri (09, regola 14). Senza, non si chiede qui: il
+  /// tragitto parte dalla tappa prima.
+  Future<void> _seguiDaLontano() async {
+    if (_daLontano != null || !mounted) return;
+    final posizione = Servizi.of(context).posizione;
+    if (await posizione.permesso() != PermessoPosizione.concesso) return;
+    if (_daLontano != null || !mounted) return;
+    _daLontano = posizione.seguiDaLontano().listen(
+      (p) {
+        if (mounted) setState(() => _qui = p);
+      },
+      onError: (Object _) {},
     );
   }
 
@@ -259,6 +289,7 @@ class _SchermataAdessoState extends State<SchermataAdesso>
         documentoDiDomani: delGruppo(TipoGruppo.domani).firstOrNull,
         adesso: adesso,
         inCoda: coda.length,
+        qui: _qui,
       ),
       _Vista.oggi => _VistaGiorno(
         viaggio: viaggio,
@@ -474,6 +505,7 @@ class _VistaAdesso extends StatelessWidget {
     required this.documentoDiDomani,
     required this.adesso,
     required this.inCoda,
+    this.qui,
   });
 
   final Viaggio viaggio;
@@ -489,6 +521,9 @@ class _VistaAdesso extends StatelessWidget {
 
   /// Quanti gesti fatti senza rete aspettano di partire.
   final int inCoda;
+
+  /// Dove si è, se il telefono lo sa.
+  final Coordinate? qui;
 
   /// Le tappe di un giorno in ordine d'orario (04, regola 25).
   List<Tappa> _del(Giorno? g) => g == null
@@ -530,11 +565,78 @@ class _VistaAdesso extends StatelessWidget {
     final dopo = stato.dopo;
     final delDomani = _del(domani);
     final senzaTappe = corrente == null;
+    final oraAdesso = oraDelGiorno(adesso);
+
+    // Fra una tappa e la dopo, il tragitto (CR-07): la pillola sulle righe,
+    // e da dove si parte se il telefono non sa dove si è.
+    final perId = {for (final t in delGiorno) t.id: t};
+    final tragitti = giorno == null
+        ? const <Tragitto>[]
+        : tragittiDelGiorno([
+            for (final c in tappeDelGiorno(giorno!, tappe))
+              (
+                id: c.tappa.id,
+                inizio: c.inizio,
+                fine: c.fine,
+                saltata: c.tappa.statoTappa == StatoTappa.saltata,
+                mezzo: c.tappa.mezzoTappa,
+                posto: c.tappa.posto,
+              ),
+          ]);
+    Tragitto? tragittoVerso(Tappa t) =>
+        tragitti.where((x) => x.aId == t.id).firstOrNull;
+
+    // Quando partire per la tappa che deve ancora cominciare (CR-05; 09,
+    // regole 13 e 14): da dove si è, o dalla tappa prima.
+    Partenza? partenza;
+    String? da;
+    if (corrente != null && stato.puntualita == Puntualita.inArrivo) {
+      final t = corrente.tappa;
+      final posto = t.posto;
+      final prima = tragittoVerso(t);
+      double? metri;
+      if (qui != null && posto != null) {
+        metri = distanzaInMetri(qui!, posto);
+        da = 'da dove sei';
+      } else if (prima != null) {
+        metri = prima.metri;
+        da = 'da ${perId[prima.daId]?.titolo ?? 'la tappa prima'}';
+      }
+      partenza = Partenza(
+        inizio: corrente.orario.inizio,
+        mezzo: t.mezzoTappa,
+        metri: metri,
+      );
+    }
+    final libero = partenza != null && !partenza.imminente(oraAdesso);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (corrente != null)
+        if (corrente != null && libero) ...[
+          _TempoLibero(
+            partenza: partenza,
+            tappa: corrente.tappa.titolo,
+            da: da,
+          ).entra(context, ritardo: Ritmo.passo),
+          _Etichetta(
+            'Prossima · alle ${ora(corrente.orario.inizio)} · fra '
+            '${durataBreve(corrente.orario.inizio - oraAdesso)}',
+          ),
+          _RigaTappa(
+            numero: delGiorno.indexOf(corrente.tappa) + 1,
+            titolo: corrente.tappa.titolo,
+            dettaglio: [
+              ora(corrente.orario.inizio),
+              if (corrente.tappa.tipoTappa != null)
+                nomeTipo(corrente.tappa.tipoTappa!),
+              durataBreve(corrente.tappa.durata),
+            ].join(' · '),
+            mezzo: corrente.tappa.mezzoTappa,
+            stima: partenza.tragitto,
+            onTap: () => _apriTappa(context, tappa: corrente.tappa),
+          ),
+        ] else if (corrente != null)
           _TappaDiAdesso(
             viaggio: viaggio,
             adesso: adesso,
@@ -543,6 +645,10 @@ class _VistaAdesso extends StatelessWidget {
             puntualita: stato.puntualita!,
             restano: stato.restano,
             finoAlle: stato.finoAlle,
+            numero: delGiorno.indexOf(corrente.tappa) + 1,
+            partenza: partenza,
+            da: da,
+            qui: qui,
             onApri: () => _apriTappa(context, tappa: corrente.tappa),
           ).entra(context, ritardo: Ritmo.passo)
         else
@@ -564,6 +670,8 @@ class _VistaAdesso extends StatelessWidget {
               if (dopo.tappa.tipoTappa != null) nomeTipo(dopo.tappa.tipoTappa!),
               durataBreve(dopo.tappa.durata),
             ].join(' · '),
+            mezzo: dopo.tappa.mezzoTappa,
+            stima: tragittoVerso(dopo.tappa)?.stima(),
             onTap: () => _apriTappa(context, tappa: dopo.tappa),
           ),
         ],
@@ -671,6 +779,10 @@ class _VistaAdesso extends StatelessWidget {
 /// La tappa di adesso, sul cobalto: quando, cosa, e i due gesti da un tocco
 /// (09, regola 10). Se il programma è indietro non rimprovera: dice da quando
 /// era in programma e cosa resta.
+///
+/// Prima che cominci, quando è ora di partire (CR-05; tela, 178–180): fra
+/// quanto, il tragitto da dove si è, «Portami» al posto di «Fatta»; se con il
+/// mezzo scelto non si arriva, il più veloce che ci arriva (09, regola 17).
 class _TappaDiAdesso extends StatelessWidget {
   const _TappaDiAdesso({
     required this.viaggio,
@@ -680,7 +792,11 @@ class _TappaDiAdesso extends StatelessWidget {
     required this.puntualita,
     required this.restano,
     required this.finoAlle,
+    required this.numero,
     required this.onApri,
+    this.partenza,
+    this.da,
+    this.qui,
   });
 
   final Viaggio viaggio;
@@ -692,15 +808,38 @@ class _TappaDiAdesso extends StatelessWidget {
   final Puntualita puntualita;
   final int restano;
   final Duration? finoAlle;
+
+  /// Il suo numero nella giornata, per la guida.
+  final int numero;
   final VoidCallback onApri;
+
+  /// Quando partire, se deve ancora cominciare; `null` se è già il suo
+  /// orario.
+  final Partenza? partenza;
+
+  /// Da dove si parte: «da dove sei», «da Livraria Lello».
+  final String? da;
+
+  /// Dove si è, per «Come ci vai?».
+  final Coordinate? qui;
 
   @override
   Widget build(BuildContext context) {
+    final p = partenza;
+    final oraAdesso = oraDelGiorno(adesso);
+    final alle = ora(orario.inizio);
     final quando = switch (puntualita) {
+      Puntualita.inArrivo when p != null && p.giaQui =>
+        'Alle $alle · fra ${durataBreve(orario.inizio - oraAdesso)}',
+      Puntualita.inArrivo when p != null && p.fra(oraAdesso) > Duration.zero =>
+        'Parti fra ${durataBreve(p.fra(oraAdesso))} · alle $alle',
+      Puntualita.inArrivo when p != null => 'È ora di partire · alle $alle',
       Puntualita.inCorso => 'Ora · ${ora(orario.inizio)}–${ora(orario.fine)}',
       Puntualita.inArrivo => 'Alle ${ora(orario.inizio)}–${ora(orario.fine)}',
       Puntualita.indietro => 'In programma dalle ${ora(orario.inizio)}',
     }.toUpperCase();
+    // Da partire: il tragitto al posto del dettaglio, e «Portami».
+    final daPartire = p != null && !p.giaQui;
     final dettaglio = [
       if (tappa.tipoTappa != null) nomeTipo(tappa.tipoTappa!),
       durataBreve(tappa.durata),
@@ -709,6 +848,7 @@ class _TappaDiAdesso extends StatelessWidget {
     final bianco = Colori.bianco.withValues(alpha: 0.9);
     Future<void> segna(StatoTappa stato) =>
         segnaLaTappa(context, viaggio: viaggio, tappa: tappa, stato: stato);
+    final piuVeloce = p?.piuVeloce(oraAdesso);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
@@ -743,10 +883,18 @@ class _TappaDiAdesso extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    dettaglio,
-                    style: Testi.secondario.copyWith(color: bianco),
-                  ),
+                  if (p != null && p.giaQui)
+                    Text(
+                      'Sei già qui',
+                      style: Testi.secondario.copyWith(color: bianco),
+                    )
+                  else if (daPartire && p.mezzo != null)
+                    _TragittoDaQui(partenza: p, da: da)
+                  else
+                    Text(
+                      dettaglio,
+                      style: Testi.secondario.copyWith(color: bianco),
+                    ),
                   if (puntualita == Puntualita.indietro &&
                       finoAlle != null) ...[
                     const SizedBox(height: 10),
@@ -764,15 +912,43 @@ class _TappaDiAdesso extends StatelessWidget {
               ),
             ),
           ),
+          // Senza mezzo: «Come ci vai?» (tela, 180).
+          if (daPartire && p.mezzo == null) ...[
+            const SizedBox(height: 10),
+            _ComeCiVai(
+              viaggio: viaggio,
+              tappa: tappa,
+              da: da,
+              metri: p.metri,
+            ),
+          ],
+          if (piuVeloce != null) ...[
+            const SizedBox(height: 14),
+            _PiuVeloce(
+              viaggio: viaggio,
+              tappa: tappa,
+              partenza: p!,
+              mezzo: piuVeloce,
+              adesso: oraAdesso,
+            ),
+          ],
           const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
-                child: _GestoTappa(
-                  etichetta: 'Fatta',
-                  pieno: true,
-                  onTap: () => segna(StatoTappa.completata),
-                ),
+                child: daPartire
+                    ? _GestoTappa(
+                        etichetta: 'Portami',
+                        pieno: true,
+                        icona: Icons.navigation_rounded,
+                        colore: Colori.cobalto,
+                        onTap: () => _portami(context, p),
+                      )
+                    : _GestoTappa(
+                        etichetta: 'Fatta',
+                        pieno: true,
+                        onTap: () => segna(StatoTappa.completata),
+                      ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -794,6 +970,302 @@ class _TappaDiAdesso extends StatelessWidget {
       ),
     );
   }
+
+  /// «Portami» da «Adesso»: la guida, come dalla tappa; si conta
+  /// `partito_da_adesso` (07), con il mezzo e se era già ora.
+  Future<void> _portami(BuildContext context, Partenza p) async {
+    final servizi = Servizi.of(context);
+    unawaited(
+      servizi.misurazione
+          .registra(Eventi.partitoDaAdesso, {
+            'viaggio_id': viaggio.id,
+            'mezzo': p.mezzo?.codice ?? 'nessuno',
+            'in_ritardo': p.nonArrivi(oraDelGiorno(adesso)),
+          })
+          .then((_) => servizi.misurazione.invia()),
+    );
+    await portamiAllaTappa(
+      context,
+      viaggio: viaggio,
+      tappa: tappa,
+      numero: numero,
+    );
+  }
+}
+
+/// «25 min a piedi da dove sei», con l'icona del mezzo.
+class _TragittoDaQui extends StatelessWidget {
+  const _TragittoDaQui({required this.partenza, this.da});
+
+  final Partenza partenza;
+  final String? da;
+
+  @override
+  Widget build(BuildContext context) {
+    final mezzo = partenza.mezzo!;
+    final tragitto = partenza.tragitto;
+    final bianco = Colori.bianco.withValues(alpha: 0.9);
+    return Row(
+      children: [
+        Icon(iconaMezzo(mezzo), size: 18, color: bianco),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            [
+              if (tragitto != null)
+                '${durataBreve(tragitto)} ${mezzoInFrase(mezzo)}'
+              else
+                nomeMezzo(mezzo),
+              if (tragitto != null && da != null) ' $da',
+            ].join(),
+            style: Testi.secondario.copyWith(color: bianco),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// «Come ci vai?» sul cobalto, quando la tappa non ha un mezzo (tela, 180):
+/// i sei mezzi, e quello scelto resta nella tappa per tutti. Vuole la rete,
+/// come cambiare una tappa: senza è spento, e lo dice.
+class _ComeCiVai extends StatelessWidget {
+  const _ComeCiVai({
+    required this.viaggio,
+    required this.tappa,
+    this.da,
+    this.metri,
+  });
+
+  final Viaggio viaggio;
+  final Tappa tappa;
+  final String? da;
+  final double? metri;
+
+  Future<void> _scegli(BuildContext context) async {
+    final scelto = await apriFoglio<Mezzo>(
+      context,
+      FoglioMezzoDellaGuida(a: tappa.titolo, scelto: null, metri: metri, da: da),
+    );
+    if (scelto == null || !context.mounted) return;
+    final servizi = Servizi.of(context);
+    if (!await scriviIlMezzo(context, tappa, scelto)) return;
+    unawaited(
+      registraIlMezzo(
+        servizi,
+        viaggioId: viaggio.id,
+        mezzo: scelto,
+        prima: null,
+        da: DaDove.adesso,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ConLaRete(
+    builder: (context, rete) => Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        _Gettone(
+          etichetta: 'Come ci vai?',
+          onTap: rete ? () => _scegli(context) : null,
+        ),
+        Text(
+          [
+            ?da,
+            if (!rete) 'senza rete non si sceglie',
+          ].join(' · '),
+          style: Testi.didascalia.copyWith(
+            color: Colori.bianco.withValues(alpha: 0.85),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Con il mezzo scelto non si arriva in tempo: il più veloce che ci arriva,
+/// da cambiare con un tocco (tela, 179). Non cambia niente da solo.
+class _PiuVeloce extends StatelessWidget {
+  const _PiuVeloce({
+    required this.viaggio,
+    required this.tappa,
+    required this.partenza,
+    required this.mezzo,
+    required this.adesso,
+  });
+
+  final Viaggio viaggio;
+  final Tappa tappa;
+  final Partenza partenza;
+  final Mezzo mezzo;
+  final Duration adesso;
+
+  Future<void> _cambia(BuildContext context) async {
+    final servizi = Servizi.of(context);
+    if (!await scriviIlMezzo(context, tappa, mezzo)) return;
+    unawaited(
+      registraIlMezzo(
+        servizi,
+        viaggioId: viaggio.id,
+        mezzo: mezzo,
+        prima: partenza.mezzo,
+        da: DaDove.adesso,
+        nonCiStava: true,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final arrivo = partenza.arrivo(adesso)!;
+    final conQuesto = adesso + mezzo.stima(partenza.metri!);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      decoration: BoxDecoration(
+        color: Colori.bianco.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: ConLaRete(
+        builder: (context, rete) => Row(
+          children: [
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '${nomeMezzo(partenza.mezzo!)} arrivi alle '
+                          '${ora(arrivo)}.\n',
+                    ),
+                    TextSpan(
+                      text: '${nomeMezzo(mezzo)} ci sei alle '
+                          '${ora(conQuesto)}.',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    if (!rete)
+                      const TextSpan(
+                        text: '\nSenza rete il mezzo non si cambia.',
+                      ),
+                  ],
+                ),
+                style: Testi.secondario.copyWith(color: Colori.bianco),
+              ),
+            ),
+            const SizedBox(width: 12),
+            _Gettone(
+              etichetta: 'Vai ${mezzoInFrase(mezzo)}',
+              icona: iconaMezzo(mezzo),
+              onTap: rete ? () => _cambia(context) : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Un gettone bianco sul cobalto; spento, mezzo trasparente.
+class _Gettone extends StatelessWidget {
+  const _Gettone({required this.etichetta, this.icona, this.onTap});
+
+  final String etichetta;
+  final IconData? icona;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    enabled: onTap != null,
+    child: Premibile(
+      onTap: onTap,
+      scala: 0.95,
+      etichetta: etichetta,
+      child: Opacity(
+        opacity: onTap == null ? 0.5 : 1,
+        child: Container(
+          height: 40,
+          padding: EdgeInsets.fromLTRB(icona == null ? 14 : 10, 0, 14, 0),
+          decoration: BoxDecoration(
+            color: Colori.bianco,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icona != null) ...[
+                Icon(icona, size: 18, color: Colori.cobalto),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                etichetta,
+                style: Testi.evidenza.copyWith(
+                  color: Colori.cobalto,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Prima che sia ora di partire, in cima il tempo libero (tela, 177): fino a
+/// quando, e per dove si parte dopo. Bianco: il cobalto è per quello che si
+/// fa adesso.
+class _TempoLibero extends StatelessWidget {
+  const _TempoLibero({required this.partenza, required this.tappa, this.da});
+
+  final Partenza partenza;
+  final String tappa;
+  final String? da;
+
+  @override
+  Widget build(BuildContext context) {
+    final mezzo = partenza.mezzo;
+    final tragitto = partenza.tragitto;
+    final poi = partenza.giaQui
+        ? 'Poi tocca a $tappa, e sei già lì.'
+        : mezzo != null && tragitto != null
+        ? 'Poi parti per $tappa: ${durataBreve(tragitto)} '
+              '${mezzoInFrase(mezzo)}${da == null ? '' : ' $da'}.'
+        : 'Poi parti per $tappa, alle ${ora(partenza.alle)}.';
+    return Pannello(
+      raggio: 24,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                icona(ios: CupertinoIcons.clock, android: Icons.schedule),
+                size: 16,
+                color: Colori.cobalto,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'TEMPO LIBERO',
+                style: Testi.sezione.copyWith(color: Colori.cobalto),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Fino alle ${ora(partenza.alle)}',
+            style: Testi.titoli(
+              26,
+              altezza: 1.15,
+            ).copyWith(color: Colori.inchiostro),
+          ),
+          const SizedBox(height: 6),
+          Text(poi, style: Testi.corpo.copyWith(color: Colori.ardesia)),
+        ],
+      ),
+    );
+  }
 }
 
 /// «Fatta», bianco con il testo verde e la spunta; «Salta», solo il bordo.
@@ -802,11 +1274,18 @@ class _GestoTappa extends StatelessWidget {
     required this.etichetta,
     required this.pieno,
     required this.onTap,
+    this.icona = Icons.check_rounded,
+    this.colore = Colori.verde,
   });
 
   final String etichetta;
   final bool pieno;
   final VoidCallback onTap;
+
+  /// L'icona e il colore del gesto pieno: la spunta verde di «Fatta», la
+  /// freccia cobalto di «Portami».
+  final IconData icona;
+  final Color colore;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -831,13 +1310,13 @@ class _GestoTappa extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (pieno) ...[
-              const Icon(Icons.check_rounded, size: 22, color: Colori.verde),
+              Icon(icona, size: 22, color: colore),
               const SizedBox(width: 8),
             ],
             Text(
               etichetta,
               style: Testi.pulsante.copyWith(
-                color: pieno ? Colori.verde : Colori.bianco,
+                color: pieno ? colore : Colori.bianco,
               ),
             ),
           ],
@@ -939,6 +1418,8 @@ class _RigaTappa extends StatelessWidget {
     required this.titolo,
     required this.dettaglio,
     required this.onTap,
+    this.mezzo,
+    this.stima,
   });
 
   final int numero;
@@ -946,11 +1427,20 @@ class _RigaTappa extends StatelessWidget {
   final String dettaglio;
   final VoidCallback onTap;
 
+  /// Come ci si arriva e quanto ci vuole: la pillola del tragitto (tela,
+  /// 177). Senza tutti e due, niente.
+  final Mezzo? mezzo;
+  final Duration? stima;
+
   @override
   Widget build(BuildContext context) => Premibile(
     onTap: onTap,
     scala: 0.98,
-    etichetta: '$titolo, $dettaglio',
+    etichetta: [
+      '$titolo, $dettaglio',
+      if (mezzo != null && stima != null)
+        '${durataBreve(stima!)} ${mezzoInFrase(mezzo!)}',
+    ].join(', '),
     child: ExcludeSemantics(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -997,6 +1487,32 @@ class _RigaTappa extends StatelessWidget {
                 ],
               ),
             ),
+            if (mezzo != null && stima != null) ...[
+              const SizedBox(width: 8),
+              Container(
+                height: 28,
+                padding: const EdgeInsets.fromLTRB(8, 0, 10, 0),
+                decoration: BoxDecoration(
+                  color: Colori.cobalto.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(iconaMezzo(mezzo), size: 15, color: Colori.cobalto),
+                    const SizedBox(width: 4),
+                    Text(
+                      durataBreve(stima!),
+                      style: Testi.didascalia.copyWith(
+                        color: Colori.cobalto,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
             Icon(
               icona(
                 ios: CupertinoIcons.chevron_right,

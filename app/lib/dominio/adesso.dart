@@ -6,6 +6,8 @@
 /// indietro rispetto all'orologio, si dice cosa resta (09, casi limite).
 library;
 
+import 'tragitti.dart';
+
 /// Quando una tappa comincia e finisce nel programma della giornata, come
 /// distanza dalla mezzanotte.
 typedef Orario = ({Duration inizio, Duration fine});
@@ -156,4 +158,84 @@ String? viaggioDiAdesso({
   if (inCorso.length == 1) return inCorso.single;
   if (sceltoOggi != null && inCorso.contains(sceltoOggi)) return sceltoOggi;
   return null;
+}
+
+// ─── Quando partire (CR-05; 09, regole 13, 14 e 17) ─────────────────────
+
+/// Quanto prima dell'ora di partire «Adesso» mette la tappa in grande:
+/// «Parti fra 15 min».
+const anticipo = Duration(minutes: 15);
+
+/// Più vicino di così alla tappa si è già lì: non c'è da partire.
+const giaLi = 150.0;
+
+/// Quando partire per una tappa che deve ancora cominciare (09, regola 13).
+///
+/// Il tragitto è la stima di Trolley con il mezzo della tappa (ADR-015), da
+/// dove si è se il telefono lo sa, altrimenti dalla tappa prima (regola 14):
+/// si calcola anche senza rete. Senza mezzo o senza la distanza non si sa,
+/// e si parte all'inizio.
+class Partenza {
+  const Partenza({required this.inizio, this.mezzo, this.metri});
+
+  /// Quando comincia la tappa, come distanza dalla mezzanotte.
+  final Duration inizio;
+
+  /// Il mezzo della tappa; `null`: «Come ci vai?».
+  final Mezzo? mezzo;
+
+  /// Quanto è lontana, in linea d'aria; `null` se non si sa.
+  final double? metri;
+
+  /// Si è già lì: non c'è un tragitto da fare.
+  bool get giaQui => metri != null && metri! < giaLi;
+
+  /// Quanto ci vuole con il mezzo della tappa; zero se si è già lì, `null`
+  /// se non si sa.
+  Duration? get tragitto {
+    if (giaQui) return Duration.zero;
+    if (mezzo == null || metri == null) return null;
+    return mezzo!.stima(metri!);
+  }
+
+  /// L'ora di partire: l'inizio meno il tragitto.
+  Duration get alle => inizio - (tragitto ?? Duration.zero);
+
+  /// È ora di partire, o manca meno di [anticipo]: «Adesso» la mette in
+  /// grande. Prima è tempo libero.
+  bool imminente(Duration adesso) => adesso >= alle - anticipo;
+
+  /// Fra quanto partire; zero se è già ora.
+  Duration fra(Duration adesso) {
+    final d = alle - adesso;
+    return d.isNegative ? Duration.zero : d;
+  }
+
+  /// A che ora si arriva partendo [adesso] con il mezzo della tappa; `null`
+  /// se non si sa quanto ci vuole.
+  Duration? arrivo(Duration adesso) {
+    final t = tragitto;
+    return t == null ? null : adesso + t;
+  }
+
+  /// Con il mezzo della tappa, partendo adesso, si arriva dopo l'inizio.
+  bool nonArrivi(Duration adesso) {
+    final a = arrivo(adesso);
+    return a != null && a > inizio;
+  }
+
+  /// Il mezzo più veloce che ci arriva in tempo partendo [adesso], quando
+  /// con quello della tappa non si arriva (regola 17). A pari tempo il primo
+  /// dell'elenco. `null` se si arriva, o se non ci arriva nessuno: il
+  /// programma non cambia da solo.
+  Mezzo? piuVeloce(Duration adesso) {
+    if (!nonArrivi(adesso)) return null;
+    Mezzo? migliore;
+    for (final m in Mezzo.values) {
+      final s = m.stima(metri!);
+      if (adesso + s > inizio) continue;
+      if (migliore == null || s < migliore.stima(metri!)) migliore = m;
+    }
+    return migliore;
+  }
 }

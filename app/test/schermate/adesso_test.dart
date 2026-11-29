@@ -6,6 +6,7 @@ import 'package:trolley/aspetto/elementi.dart';
 import 'package:trolley/aspetto/pagina.dart';
 import 'package:trolley/dati/acquisizione.dart';
 import 'package:trolley/dati/database.dart';
+import 'package:trolley/dati/posizione.dart';
 import 'package:trolley/dominio/calendario.dart';
 import 'package:trolley/dominio/tappe.dart';
 import 'package:trolley/schermate/adesso.dart';
@@ -206,7 +207,10 @@ void main() {
     final lello = ambiente.server.tappe.singleWhere((t) => t['id'] == 'lello');
     expect(lello['stato'], StatoTappa.completata.codice);
     expect(lello['marcata_durante_il_viaggio'], isTrue);
-    expect(find.text('ALLE 12:00–13:30'), findsOneWidget);
+    // La torre comincia fra 55 minuti e non ha un mezzo: si parte alle 12,
+    // in grande un quarto d'ora prima; fino ad allora è tempo libero (CR-05).
+    expect(find.text('Fino alle 12:00'), findsOneWidget);
+    expect(find.text('PROSSIMA · ALLE 12:00 · FRA 55 MIN'), findsOneWidget);
     expect(find.text('Torre dos Clérigos'), findsOneWidget);
     expect(find.text('DOPO · TRA 2 ORE E 25 MINUTI'), findsOneWidget);
     expect(find.text('Cena'), findsOneWidget);
@@ -549,5 +553,190 @@ void main() {
       ),
       'w',
     );
+  });
+
+  group('quando partire (CR-05; tela, 177–180)', () {
+    // La torre alle 12, a piedi; Lello, già fatta, a 1500 metri.
+    const torre = (lat: 41.1456, lon: -8.6146);
+    const lello = (lat: 41.1456 - 0.0135, lon: -8.6146);
+    List<Map<String, Object?>> giornataCoiPosti({String? mezzo = 'a_piedi'}) =>
+        [
+          rigaDiTappa(
+            'lello',
+            viaggio: 'v',
+            giorno: 'g2',
+            titolo: 'Livraria Lello',
+            durata: 60,
+            ora: '10:30:00',
+            stato: 'completata',
+            lat: lello.lat,
+            lon: lello.lon,
+          ),
+          rigaDiTappa(
+            'torre',
+            viaggio: 'v',
+            giorno: 'g2',
+            ordine: 2,
+            titolo: 'Torre dos Clérigos',
+            durata: 90,
+            ora: '12:00:00',
+            lat: torre.lat,
+            lon: torre.lon,
+            mezzo: mezzo,
+          ),
+        ];
+
+    testWidgets('prima dell\'ora di partire in cima c\'è il tempo libero, e '
+        'la tappa in piccolo con il tragitto da dove sei', (tester) async {
+      await viaggio(tester, tappe: giornataCoiPosti());
+      await adesso(tester, alle(10));
+      ambiente.posizione.spostati(lello);
+      await aspetta(tester);
+
+      // A piedi 30 minuti: si parte alle 11:30.
+      expect(find.text('TEMPO LIBERO'), findsOneWidget);
+      expect(find.text('Fino alle 11:30'), findsOneWidget);
+      expect(
+        find.text(
+          'Poi parti per Torre dos Clérigos: 30 min a piedi da dove sei.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('PROSSIMA · ALLE 12:00 · FRA 2 H'), findsOneWidget);
+      expect(find.text('Fatta'), findsNothing);
+      expect(find.text('Portami'), findsNothing);
+    });
+
+    testWidgets('all\'ora di partire torna in grande: fra quanto, il '
+        'tragitto, «Portami»', (tester) async {
+      await viaggio(tester, tappe: giornataCoiPosti());
+      await adesso(tester, alle(11, 20));
+      ambiente.posizione.spostati(lello);
+      await aspetta(tester);
+
+      expect(find.text('PARTI FRA 10 MIN · ALLE 12:00'), findsOneWidget);
+      expect(find.text('30 min a piedi da dove sei'), findsOneWidget);
+      expect(find.text('Portami'), findsOneWidget);
+      expect(find.text('Fatta'), findsNothing);
+      expect(find.text('Salta'), findsOneWidget);
+    });
+
+    testWidgets('senza la posizione il tragitto parte dalla tappa prima', (
+      tester,
+    ) async {
+      ambiente.posizione.stato = PermessoPosizione.negato;
+      await viaggio(tester, tappe: giornataCoiPosti());
+      await adesso(tester, alle(11, 30));
+      // Il foglio di chi ha detto no alla posizione, una volta (tela, 59).
+      await tester.tap(find.text('Ho capito'));
+      await aspetta(tester);
+
+      expect(find.text('È ORA DI PARTIRE · ALLE 12:00'), findsOneWidget);
+      expect(
+        find.text('30 min a piedi da Livraria Lello'),
+        findsOneWidget,
+      );
+      expect(ambiente.posizione.seguitaDaLontano, isFalse);
+    });
+
+    testWidgets('se a piedi non arrivi, il mezzo più veloce che ci arriva: '
+        'un tocco, e resta nella tappa', (tester) async {
+      await viaggio(tester, tappe: giornataCoiPosti());
+      await adesso(tester, alle(11, 40));
+      ambiente.posizione.spostati(lello);
+      await aspetta(tester);
+
+      expect(find.text('È ORA DI PARTIRE · ALLE 12:00'), findsOneWidget);
+      expect(
+        find.text('A piedi arrivi alle 12:10.\nIn bici ci sei alle 11:50.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Vai in bici'));
+      await aspetta(tester);
+
+      final riga = ambiente.server.tappe.singleWhere((t) => t['id'] == 'torre');
+      expect(riga['mezzo'], 'bici');
+      final sistemato = (await eventi(
+        tester,
+      )).singleWhere((e) => e.$1 == 'tragitto_sistemato');
+      expect(sistemato.$2, {
+        'viaggio_id': 'v',
+        'mezzo': 'bici',
+        'prima': 'a_piedi',
+        'da': 'adesso',
+        'non_ci_stava': true,
+      });
+      // In bici ci si arriva: la proposta se ne va.
+      expect(find.text('Vai in bici'), findsNothing);
+      expect(find.text('10 min in bici da dove sei'), findsOneWidget);
+    });
+
+    testWidgets('senza rete il mezzo più veloce si vede, ma non si cambia', (
+      tester,
+    ) async {
+      await viaggio(tester, tappe: giornataCoiPosti());
+      ambiente.rete.disponibile = false;
+      await adesso(tester, alle(11, 40));
+      ambiente.posizione.spostati(lello);
+      await aspetta(tester);
+
+      expect(
+        find.textContaining('Senza rete il mezzo non si cambia.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Vai in bici'));
+      await aspetta(tester);
+      final riga = ambiente.server.tappe.singleWhere((t) => t['id'] == 'torre');
+      expect(riga['mezzo'], 'a_piedi');
+    });
+
+    testWidgets('senza mezzo è in grande un quarto d\'ora prima, e «Come ci '
+        'vai?» lo fa scegliere', (tester) async {
+      ambiente.posizione.stato = PermessoPosizione.negato;
+      await viaggio(tester, tappe: giornataCoiPosti(mezzo: null));
+      await adesso(tester, alle(11, 50));
+      // Il foglio di chi ha detto no alla posizione, una volta (tela, 59).
+      await tester.tap(find.text('Ho capito'));
+      await aspetta(tester);
+
+      expect(find.text('PARTI FRA 10 MIN · ALLE 12:00'), findsOneWidget);
+      expect(find.text('da Livraria Lello'), findsOneWidget);
+      await tester.tap(find.text('Come ci vai?'));
+      await aspetta(tester);
+      expect(find.text('A Torre dos Clérigos, da Livraria Lello · 1,5 km '
+          'in linea d\'aria'), findsOneWidget);
+      await tester.tap(find.text('A piedi').last);
+      await aspetta(tester);
+
+      final riga = ambiente.server.tappe.singleWhere((t) => t['id'] == 'torre');
+      expect(riga['mezzo'], 'a_piedi');
+      final sistemato = (await eventi(
+        tester,
+      )).singleWhere((e) => e.$1 == 'tragitto_sistemato');
+      expect(sistemato.$2['da'], 'adesso');
+      expect(sistemato.$2['prima'], 'nessuno');
+    });
+
+    testWidgets('«Portami» da adesso si conta, con il mezzo', (tester) async {
+      await viaggio(tester, tappe: giornataCoiPosti());
+      ambiente.rete.disponibile = false;
+      await adesso(tester, alle(11, 20));
+      ambiente.posizione.spostati(lello);
+      await aspetta(tester);
+
+      // Senza rete la portano le Mappe del telefono (ADR-006).
+      await tester.tap(find.text('Portami'));
+      await aspetta(tester);
+      // Senza rete l'evento aspetta sul telefono (il server finto conta
+      // anche le chiamate rifiutate).
+      final partito = (await ambiente.eventi(
+        tester,
+      )).singleWhere((e) => e.nome == 'partito_da_adesso');
+      expect(jsonDecode(partito.proprieta), {
+        'viaggio_id': 'v',
+        'mezzo': 'a_piedi',
+        'in_ritardo': false,
+      });
+    });
   });
 }
