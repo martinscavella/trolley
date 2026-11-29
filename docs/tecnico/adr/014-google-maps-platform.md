@@ -107,3 +107,5 @@ Il testo delle condizioni non si legge dagli strumenti automatici, ma le pagine 
 - **Le prove non vedono più la mappa**: è una vista nativa. Le regole restano in `dominio/` e si provano lì; la mappa si prova sul telefono.
 - **Un responsabile del trattamento nuovo**, Google, al posto di Geoapify, con un trasferimento fuori dall'UE ([per la revisione](../../legale/per-la-revisione.md), 27–29).
 - **`consumo_mappe` cambia i suoi campi**: niente più riquadri; tragitti, ricerche, dettagli, destinazioni guidate, fermati.
+
+**CR-03, passo 1: «Qui vicino» (29 novembre 2026).** La funzione `mappe` ha `/mappe/vicino`: Nearby Search (New) con `includedTypes` secondo la scelta (caffè, ristoranti, bar), `rankPreference: DISTANCE`, venti al massimo entro circa 800 m, e solo i campi che servono (id, nome, posto, tipo, stato, aperto adesso e fino a quando). Dove si è arriva arrotondato a circa 100 m e lo si arrotonda di nuovo. Con gli orari è uno SKU Enterprise: si conta sul tetto come una ricerca, e nel consumo come `vicini`. I locali stanno in un elenco senza mappa e non si tengono; diventando una tappa, la tappa tiene il `place_id` e le coordinate, non il nome.

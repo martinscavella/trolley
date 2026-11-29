@@ -25,6 +25,15 @@
 //                                                   con i mezzi pubblici
 //   POST /mappe/tragitto  { viaggio, parametri }  → Google, Routes computeRoutes:
 //                                                   durata e distanza fra due tappe
+//   POST /mappe/vicino    { viaggio, parametri }  → Google, places:searchNearby:
+//                                                   caffè, ristoranti e bar intorno
+//
+// Qui vicino (CR-03, passo 1; tela, 181–184): i locali intorno a chi guarda,
+// o intorno a una tappa. Dove si è arriva già arrotondato a circa 100 metri
+// dal telefono, e qui lo si arrotonda di nuovo: va a Google e torna, senza
+// restare (08, regola 7). Tornano il nome, il tipo, dove sta e se è aperto:
+// il telefono li mostra in un elenco, mai su una mappa (ADR-014), e non li
+// tiene. Si conta sul tetto come una ricerca.
 //
 // Il tragitto (CR-07, passo 2; tela, 173): quanto ci vuole davvero dalla
 // tappa prima alla tappa, con il mezzo scelto, chiesto dal foglio della
@@ -244,6 +253,63 @@ async function posto(
         // Mai il nome, le foto, le recensioni.
         'x-goog-fieldmask': campi[cosa],
       },
+    });
+    return dalFornitore(risposta, ['content-type']);
+  } catch {
+    return errore(502, 'fornitore');
+  }
+}
+
+/// Che cosa si cerca per ogni scelta di «Qui vicino».
+const tipiVicini: Record<string, string[]> = {
+  tutto: ['cafe', 'coffee_shop', 'restaurant', 'bar'],
+  caffe: ['cafe', 'coffee_shop'],
+  ristoranti: ['restaurant'],
+  bar: ['bar'],
+};
+
+/// Qui vicino: `{ intorno: {lat, lon}, categoria?, raggio?, lingua? }` → i
+/// locali di Google, i più vicini prima. Mai le foto, le recensioni, i
+/// prezzi.
+async function vicino(richiesta: Request): Promise<Response> {
+  const corpo = await leggiCorpo(richiesta);
+  if (!corpo) return errore(400, 'corpo');
+  const p = corpo.parametri ?? {};
+  const intorno = punto(p.intorno);
+  if (!intorno) return errore(400, 'parametri');
+  const tipi = tipiVicini[testo(p.categoria, 20) ?? 'tutto'];
+  if (!tipi) return errore(400, 'parametri');
+  const raggio = numero(p.raggio, 100, 2000) ?? 800;
+  const no = await consuma(richiesta, corpo.viaggio, 'ricerche');
+  if (no) return no;
+  try {
+    const risposta = await fetch(`${places}/places:searchNearby`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-goog-api-key': chiaveGoogle,
+        'x-goog-fieldmask':
+          'places.id,places.displayName,places.location,places.primaryType,' +
+          'places.types,places.businessStatus,places.utcOffsetMinutes,' +
+          'places.currentOpeningHours.openNow,' +
+          'places.currentOpeningHours.nextOpenTime,' +
+          'places.currentOpeningHours.nextCloseTime',
+      },
+      body: JSON.stringify({
+        includedTypes: tipi,
+        maxResultCount: 20,
+        rankPreference: 'DISTANCE',
+        languageCode: testo(p.lingua, 10) ?? 'it',
+        locationRestriction: {
+          circle: {
+            center: {
+              latitude: arrotonda(intorno.lat),
+              longitude: arrotonda(intorno.lon),
+            },
+            radius: raggio,
+          },
+        },
+      }),
     });
     return dalFornitore(risposta, ['content-type']);
   } catch {
@@ -505,6 +571,10 @@ Deno.serve((richiesta) => {
   if (post && (cosa === 'mezzi' || cosa === 'tragitto')) {
     if (!chiaveGoogle) return errore(502, 'fornitore');
     return cosa === 'mezzi' ? mezzi(richiesta) : tragitto(richiesta);
+  }
+  if (post && cosa === 'vicino') {
+    if (!chiaveGoogle) return errore(502, 'fornitore');
+    return vicino(richiesta);
   }
   if (post && cosa === 'rinnova') {
     if (!chiaveGoogle) return errore(502, 'fornitore');

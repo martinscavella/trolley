@@ -32,10 +32,12 @@ import '../dominio/mappa.dart';
 import '../dominio/orari.dart';
 import '../dominio/tappe.dart';
 import '../servizi.dart';
+import 'con_la_rete.dart';
 import 'documenti.dart';
 import 'gesti_mappa.dart';
 import 'gesti_tappa.dart';
 import 'luogo.dart';
+import 'qui_vicino.dart';
 import 'salta.dart';
 import 'tappa.dart';
 
@@ -249,6 +251,22 @@ class _SchermataDettaglioTappaState extends State<SchermataDettaglioTappa> {
               numero: numero,
             ),
             onCerca: () => _modifica(d, tappa),
+            // Caffè, ristoranti e bar intorno alla tappa (CR-03; tela, 184).
+            onVicino: tappa.posto == null
+                ? null
+                : () => apri<void>(
+                    context,
+                    SchermataQuiVicino(
+                      viaggio: d.viaggio,
+                      giorni: d.giorni,
+                      tappe: d.tappe,
+                      intorno: tappa.posto!,
+                      nomeIntorno: tappa.titolo,
+                      da: DaDoveVicini.tappa,
+                      giornoId: tappa.giornoId,
+                      ora: qui?.fine,
+                    ),
+                  ),
           ),
           if (documenti.isNotEmpty) ...[
             EtichettaSezione(
@@ -379,6 +397,7 @@ class _Dove extends StatefulWidget {
     required this.giorno,
     required this.onPortami,
     required this.onCerca,
+    this.onVicino,
   });
 
   final String viaggioId;
@@ -389,6 +408,9 @@ class _Dove extends StatefulWidget {
   final DateTime? giorno;
   final VoidCallback onPortami;
   final VoidCallback onCerca;
+
+  /// «Qui vicino» intorno alla tappa; `null` se non ha un posto.
+  final VoidCallback? onVicino;
 
   @override
   State<_Dove> createState() => _DoveState();
@@ -534,6 +556,16 @@ class _DoveState extends State<_Dove> {
             ),
           ],
         ),
+        if (_info && widget.onVicino != null) ...[
+          const SizedBox(height: 12),
+          ConLaRete(
+            builder: (context, rete) => RigaQuiVicino(
+              intorno: 'a ${tappa.titolo}',
+              rete: rete,
+              onTap: widget.onVicino!,
+            ),
+          ),
+        ],
         if (!_info && tappa.placeId != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),

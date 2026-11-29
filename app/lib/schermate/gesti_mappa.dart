@@ -9,12 +9,14 @@ import 'package:flutter/widgets.dart';
 
 import '../aspetto/elementi.dart';
 import '../aspetto/piattaforma.dart';
+import '../aspetto/segni_mappa.dart';
 import '../dati/database.dart';
 import '../dati/destinazioni.dart';
 import '../dati/lettura.dart';
 import '../dati/mappe.dart';
 import '../dati/posizione.dart';
 import '../dominio/mappa.dart';
+import '../dominio/tappe.dart';
 import '../dominio/tragitti.dart';
 import '../misurazione/misurazione.dart';
 import '../servizi.dart';
@@ -80,6 +82,7 @@ Future<void> portamiAllaTappa(
   required Viaggio viaggio,
   required Tappa tappa,
   required int numero,
+  bool unPosto = false,
 }) async {
   final servizi = Servizi.of(context);
   final posto = tappa.posto;
@@ -118,6 +121,48 @@ Future<void> portamiAllaTappa(
     context,
     // Coi mezzi la stessa schermata, che segue i passi al posto della guida
     // di Google (tela, 164).
-    SchermataNavigazione(viaggio: viaggio, tappa: tappa, numero: numero),
+    SchermataNavigazione(
+      viaggio: viaggio,
+      tappa: tappa,
+      numero: numero,
+      unPosto: unPosto,
+    ),
+  );
+}
+
+/// «Portami lì» verso un locale di «Qui vicino» (CR-03; tela, 183): la
+/// stessa guida, a piedi, verso un posto che non è una tappa. La tappa qui
+/// sotto vive solo finché si guida: non si scrive, e all'arrivo non c'è
+/// niente da segnare.
+Future<void> portamiAlLocale(
+  BuildContext context, {
+  required Viaggio viaggio,
+  required LocaleVicino locale,
+}) {
+  final adesso = DateTime.now();
+  return portamiAllaTappa(
+    context,
+    viaggio: viaggio,
+    numero: senzaNumero,
+    unPosto: true,
+    tappa: Tappa(
+      id: 'locale:${locale.id}',
+      versione: 0,
+      scaricatoIl: adesso,
+      viaggioId: viaggio.id,
+      giornoId: '',
+      ordine: 0,
+      titolo: locale.nome,
+      lat: locale.posto.lat,
+      lon: locale.posto.lon,
+      placeId: locale.id,
+      mezzo: Mezzo.aPiedi.codice,
+      durataStimataMin: 0,
+      stato: StatoTappa.daFare.codice,
+      marcataDuranteIlViaggio: false,
+      eccedente: false,
+      creatoDa: '',
+      creatoIl: adesso.toUtc().toIso8601String(),
+    ),
   );
 }

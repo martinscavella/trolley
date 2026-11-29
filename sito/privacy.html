@@ -229,7 +229,7 @@
   <h2>3. Che cosa non arriva mai a noi</h2>
   <ul>
     <li><strong>I documenti</strong> — passaporti, biglietti, prenotazioni — stanno solo sul tuo telefono, cifrati con il suo codice di sblocco. Fanno parte del backup del telefono, se lo hai attivo, che è un servizio tuo con Apple.</li>
-    <li><strong>La tua posizione.</strong> Per la verifica il confronto con la meta lo fa il telefono, e a noi arriva solo il «sì». Quando chiedi a Trolley di portarti a una tappa, la guida di Google sul telefono usa la tua posizione per tutto il tempo che ti guida, e la manda a Google; a noi non arriva. La posizione si usa solo mentre usi l'app, e mentre ti guida anche a schermo spento: mai in sottofondo altrimenti.</li>
+    <li><strong>La tua posizione.</strong> Per la verifica il confronto con la meta lo fa il telefono, e a noi arriva solo il «sì». Quando chiedi a Trolley di portarti a una tappa, la guida di Google sul telefono usa la tua posizione per tutto il tempo che ti guida, e la manda a Google; a noi non arriva. Per i mezzi pubblici e per «Qui vicino» (i locali intorno a te) la tua posizione passa dal nostro server a Google arrotondata a circa 100 metri: non la teniamo, e non finisce nei nostri registri. La posizione si usa solo mentre usi l'app, e mentre ti guida anche a schermo spento: mai in sottofondo altrimenti.</li>
     <li><strong>I promemoria.</strong> Li programma il telefono, dai viaggi che ha già: quello che dicono non passa da noi. Sappiamo solo, se misuri, di che tipo era un promemoria arrivato o toccato.</li>
     <li><strong>L'itinerario chiesto al tuo assistente.</strong> Trolley prepara una richiesta che copi tu nel tuo assistente (per esempio Claude o ChatGPT), con il tuo account: noi non lo chiamiamo e non vediamo la conversazione. Quello che incolli torna nel viaggio come nota.</li>
   </ul>
@@ -240,7 +240,7 @@
     <li><strong>I fornitori che lavorano per noi</strong>, solo per quello che serve:
       <ul>
         <li><strong>Supabase</strong>: il database, l'accesso e le funzioni del server. I dati stanno su server nell'Unione europea, in Irlanda.</li>
-        <li><strong>Google</strong> (Google Maps Platform) <span class="da-fare">[ruolo e garanzie da confermare]</span>: la mappa, la ricerca dei posti e la guida a piedi. Dal nostro server riceve il testo che cerchi e il posto che scegli, senza sapere chi sei; dal telefono, la mappa che guardi e, mentre ti guida a una tappa, la tua posizione. Le condizioni della guida di Google le accetti tu, la prima volta che ti fai guidare.</li>
+        <li><strong>Google</strong> (Google Maps Platform) <span class="da-fare">[ruolo e garanzie da confermare]</span>: la mappa, la ricerca dei posti e la guida a piedi. Dal nostro server riceve il testo che cerchi, il posto che scegli e, per i mezzi pubblici e i locali vicini, dove sei arrotondato a circa 100 metri, senza sapere chi sei; dal telefono, la mappa che guardi e, mentre ti guida a una tappa, la tua posizione. Le condizioni della guida di Google le accetti tu, la prima volta che ti fai guidare.</li>
         <li><strong>Vercel</strong>: ospita questa pagina e la pagina dei link d'invito, e vede l'indirizzo IP di chi le apre.</li>
         <li><strong>Twilio</strong>, solo se accendi il profilo pubblico: manda e controlla il codice SMS che verifica il tuo numero. Riceve il numero dal nostro server, non sa altro di te.</li>
       </ul>

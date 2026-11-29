@@ -131,7 +131,7 @@ Non erano nel piano: dopo il viaggio a Copenaghen, il 25 novembre 2026, l'utente
 | CR-07 | **I tragitti e i mezzi**: un mezzo per tragitto, scelto dall'assistente o chiesto; il tragitto sulla linea del tempo; i mezzi pubblici a passi ([04](prodotto/04-itinerario.md), 34–39; [ADR-015](tecnico/adr/015-i-tragitti.md)). Costruita fra il 27 e il 28 novembre 2026 |
 | CR-05 | **Adesso sa quando partire**, la notifica per partire e le notifiche localizzate ([09](prodotto/09-durante-il-viaggio.md), 13–17). Il passo 1 («Adesso», tela 177–180) il 28 novembre 2026, il passo 2 (la notifica, tela 83–84) il 29 |
 | CR-02 | **La mappa di dove sei** ([08](prodotto/08-mappa.md), 8). Costruita il 29 novembre 2026 (tela, 159) |
-| CR-03 | **Qui vicino e gli orari delle tappe** ([08](prodotto/08-mappa.md), 9–10) |
+| CR-03 | **Qui vicino e gli orari delle tappe** ([08](prodotto/08-mappa.md), 9–10). Il passo 1 («Qui vicino», tela 181–184) il 29 novembre 2026 |
 | CR-01 | **La guida**: «Raccontamelo», una scheda scritta da un modello per luogo ([09](prodotto/09-durante-il-viaggio.md), 18) |
 | CR-08 | **Il viaggio raccontato**, in stile Wrapped, con le foto del telefono e i traguardi animati ([10](prodotto/10-chiusura-e-ricordo.md), 10–14) |
 

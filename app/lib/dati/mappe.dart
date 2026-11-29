@@ -28,6 +28,7 @@ import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 
 import '../dominio/apertura.dart';
+import '../dominio/vicini.dart';
 import '../dominio/mappa.dart';
 import '../dominio/mezzi_pubblici.dart';
 import '../dominio/tragitti.dart';
@@ -215,6 +216,7 @@ class ConsumoMappe {
     this.destinazioni = 0,
     this.mezzi = 0,
     this.tragitti = 0,
+    this.vicini = 0,
     this.fermati = 0,
   });
 
@@ -236,6 +238,9 @@ class ConsumoMappe {
 
   /// I tempi veri chiesti a Google dal foglio della tappa (Routes API).
   final int tragitti;
+
+  /// Le ricerche di «Qui vicino» (CR-03): Nearby Search, con gli orari.
+  final int vicini;
   final int fermati;
 
   bool get nullo =>
@@ -245,6 +250,7 @@ class ConsumoMappe {
       destinazioni == 0 &&
       mezzi == 0 &&
       tragitti == 0 &&
+      vicini == 0 &&
       fermati == 0;
 
   ConsumoMappe operator -(ConsumoMappe prima) => ConsumoMappe(
@@ -254,6 +260,7 @@ class ConsumoMappe {
     destinazioni: destinazioni - prima.destinazioni,
     mezzi: mezzi - prima.mezzi,
     tragitti: tragitti - prima.tragitti,
+    vicini: vicini - prima.vicini,
     fermati: fermati - prima.fermati,
   );
 
@@ -265,6 +272,7 @@ class ConsumoMappe {
     'destinazioni': destinazioni,
     'mezzi': mezzi,
     'tragitti': tragitti,
+    'vicini': vicini,
     'fermati': fermati,
   };
 }
@@ -327,6 +335,16 @@ abstract interface class Mappe {
 
   /// La scheda del posto [id]: indirizzo, orari, descrizione (tela, 161).
   Future<SchedaPosto> scheda(String id, {required String viaggioId});
+
+  /// I locali di [categoria] intorno a [intorno], i più vicini prima
+  /// (CR-03; tela, 182). [intorno] va a Google arrotondato a circa 100
+  /// metri. Si conta sul tetto come una ricerca. Si mostrano in un elenco,
+  /// mai su una mappa (ADR-014), e non si tengono.
+  Future<List<LocaleVicino>> vicini({
+    required String viaggioId,
+    required Coordinate intorno,
+    CategoriaVicini categoria = CategoriaVicini.tutto,
+  });
 
   /// Se si può partire con la guida verso una tappa: il server conta la
   /// destinazione sul tetto di oggi (U.2), perché ognuna si paga. Lo dice
@@ -421,6 +439,13 @@ class MappeAssenti implements Mappe {
       Future.error(const ErroreTrolley(_nonDisponibili));
 
   @override
+  Future<List<LocaleVicino>> vicini({
+    required String viaggioId,
+    required Coordinate intorno,
+    CategoriaVicini categoria = CategoriaVicini.tutto,
+  }) => Future.error(const ErroreTrolley(_nonDisponibili));
+
+  @override
   Future<void> guidaConsentita({required String viaggioId}) =>
       Future.error(const ErroreTrolley(_nonDisponibili));
 
@@ -499,6 +524,7 @@ class MappeGoogle implements Mappe {
   var _destinazioni = 0;
   var _mezzi = 0;
   var _tragitti = 0;
+  var _vicini = 0;
   var _fermati = 0;
 
   @override
@@ -512,6 +538,7 @@ class MappeGoogle implements Mappe {
     destinazioni: _destinazioni,
     mezzi: _mezzi,
     tragitti: _tragitti,
+    vicini: _vicini,
     fermati: _fermati,
   );
 
@@ -610,6 +637,28 @@ class MappeGoogle implements Mappe {
       tetto: _tettoRicerche,
     );
     return schedaDaGoogle(json, id);
+  }
+
+  @override
+  Future<List<LocaleVicino>> vicini({
+    required String viaggioId,
+    required Coordinate intorno,
+    CategoriaVicini categoria = CategoriaVicini.tutto,
+  }) async {
+    final qui = arrotondataACento(intorno);
+    final json = await _chiedi(
+      'vicino',
+      viaggioId,
+      {
+        'intorno': {'lat': qui.lat, 'lon': qui.lon},
+        'categoria': categoria.codice,
+        'raggio': raggioVicini,
+        'lingua': 'it',
+      },
+      conta: () => _vicini++,
+      tetto: _tettoRicerche,
+    );
+    return localiDaGoogle(json);
   }
 
   @override
@@ -857,6 +906,73 @@ PostoTrovato? postoDaGoogle(Map<String, dynamic> json, String id) {
 /// La scheda di un posto da una risposta di Google (`places/{id}` con
 /// orari e descrizione). Le ore di [SchedaPosto.cambiaAlle] sono quelle del
 /// posto: Google dà l'istante e lo scarto dal tempo universale.
+/// Un locale di «Qui vicino» (tela, 182): il nome e il tipo di Google, dove
+/// sta, se è aperto e fino a quando. Si mostra finché l'elenco è aperto.
+class LocaleVicino {
+  const LocaleVicino({
+    required this.id,
+    required this.nome,
+    required this.tipo,
+    required this.posto,
+    this.apertoOra,
+    this.cambiaAlle,
+    this.scarto,
+  });
+
+  /// Il place_id: se diventa una tappa, la tappa tiene questo.
+  final String id;
+  final String nome;
+  final TipoLocale tipo;
+  final Coordinate posto;
+
+  /// Se adesso è aperto; `null` se Google non lo sa.
+  final bool? apertoOra;
+
+  /// Quando chiude, se è aperto, o quando apre: nell'ora del posto.
+  final DateTime? cambiaAlle;
+  final Duration? scarto;
+
+  /// Per dire aperto o chiuso come la scheda di una tappa (tela, 161).
+  SchedaPosto get scheda => SchedaPosto(
+    id: id,
+    posto: posto,
+    apertoOra: apertoOra,
+    cambiaAlle: cambiaAlle,
+    scarto: scarto,
+  );
+}
+
+/// I locali dalla risposta di Nearby Search, nell'ordine di Google (il più
+/// vicino prima). Quelli chiusi per sempre, o senza nome o posto, no.
+List<LocaleVicino> localiDaGoogle(Map<String, dynamic> json) {
+  final posti = json['places'];
+  if (posti is! List) return const [];
+  return [
+    for (final p in posti.whereType<Map<String, dynamic>>())
+      if (p['businessStatus'] != 'CLOSED_PERMANENTLY')
+        if ((
+              _testo(p['id']),
+              _testo((p['displayName'] as Map?)?['text']),
+              schedaDaGoogle(p, '').posto,
+            )
+            case (final id?, final nome?, final posto?))
+          () {
+            final scheda = schedaDaGoogle(p, id);
+            return LocaleVicino(
+              id: id,
+              nome: nome,
+              tipo: TipoLocale.daGoogle(_testo(p['primaryType']), [
+                for (final t in (p['types'] as List? ?? const [])) '$t',
+              ]),
+              posto: posto,
+              apertoOra: scheda.apertoOra,
+              cambiaAlle: scheda.cambiaAlle,
+              scarto: scheda.scarto,
+            );
+          }(),
+  ];
+}
+
 SchedaPosto schedaDaGoogle(Map<String, dynamic> json, String id) {
   final dove = json['location'];
   final posto = dove is Map

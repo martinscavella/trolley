@@ -41,6 +41,7 @@ import 'package:trolley/dominio/mappa.dart';
 import 'package:trolley/dominio/mezzi_pubblici.dart';
 import 'package:trolley/dominio/notifiche.dart';
 import 'package:trolley/dominio/tragitti.dart';
+import 'package:trolley/dominio/vicini.dart';
 import 'package:trolley/invito/ingresso_da_invito.dart';
 import 'package:trolley/misurazione/misurazione.dart';
 import 'package:trolley/servizi.dart';
@@ -1948,6 +1949,36 @@ class MappeFinte implements Mappe {
     );
     return schedaDelPosto?.call(id) ??
         SchedaPosto(id: id, indirizzo: indirizzoDelPosto);
+  }
+
+  /// I locali che trova «Qui vicino», per ogni scelta (CR-03).
+  final locali = <CategoriaVicini, List<LocaleVicino>>{};
+
+  /// Le ricerche di «Qui vicino»: intorno a dove, e che cosa.
+  final viciniChiesti = <({Coordinate intorno, CategoriaVicini categoria})>[];
+
+  @override
+  Future<List<LocaleVicino>> vicini({
+    required String viaggioId,
+    required Coordinate intorno,
+    CategoriaVicini categoria = CategoriaVicini.tutto,
+  }) async {
+    viaggi.add(viaggioId);
+    if (tetto) {
+      throw _fermato('Per oggi, in questo viaggio, le ricerche sono finite.');
+    }
+    viciniChiesti.add((intorno: intorno, categoria: categoria));
+    _consumo = ConsumoMappe(
+      ricerche: _consumo.ricerche,
+      dettagli: _consumo.dettagli,
+      schede: _consumo.schede,
+      destinazioni: _consumo.destinazioni,
+      mezzi: _consumo.mezzi,
+      tragitti: _consumo.tragitti,
+      vicini: _consumo.vicini + 1,
+      fermati: _consumo.fermati,
+    );
+    return locali[categoria] ?? const [];
   }
 
   /// Il percorso con i mezzi che dà [mezzi]; `null`: Google non ne trova.

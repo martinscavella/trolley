@@ -123,6 +123,8 @@ abstract final class Eventi {
   static const tragittoSistemato = 'tragitto_sistemato';
   static const partitoDaAdesso = 'partito_da_adesso';
   static const vistaMappaScelta = 'vista_mappa_scelta';
+  static const quiVicinoCercato = 'qui_vicino_cercato';
+  static const localeVicinoScelto = 'locale_vicino_scelto';
   static const percorsoCoiMezzi = 'percorso_coi_mezzi';
   static const tragittoChiesto = 'tragitto_chiesto';
   static const appDelMezzoAperta = 'app_del_mezzo_aperta';

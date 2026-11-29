@@ -50,6 +50,16 @@ import 'tragitto.dart';
 ///
 /// Chiudendo, restituisce il giorno da aprire, se la persona ha scelto di
 /// togliere qualcosa da un altro giorno.
+/// Quello che un locale di «Qui vicino» porta a una tappa nuova (CR-03).
+typedef DalLocale = ({
+  String placeId,
+  Coordinate posto,
+  String nome,
+  String titolo,
+  TipoTappa tipo,
+  Duration durata,
+});
+
 class SchermataTappa extends StatefulWidget {
   const SchermataTappa({
     super.key,
@@ -59,6 +69,7 @@ class SchermataTappa extends StatefulWidget {
     this.giornoId,
     this.tappa,
     this.ora,
+    this.dalLocale,
   });
 
   final Viaggio viaggio;
@@ -78,36 +89,51 @@ class SchermataTappa extends StatefulWidget {
   /// Per una tappa nuova, l'ora toccata sulla linea del tempo.
   final Duration? ora;
 
+  /// Una tappa nuova da un locale di «Qui vicino» (CR-03; tela, 183): il
+  /// posto già scelto, un nome nostro e il tipo. Il nome di Google si vede
+  /// come «Dove» finché il foglio è aperto, e non si salva (ADR-014).
+  final DalLocale? dalLocale;
+
   @override
   State<SchermataTappa> createState() => _SchermataTappaState();
 }
 
 class _SchermataTappaState extends State<SchermataTappa> {
-  late final _titolo = TextEditingController(text: widget.tappa?.titolo);
+  late final _titolo = TextEditingController(
+    text: widget.tappa?.titolo ?? widget.dalLocale?.titolo,
+  );
   late String _luogo = widget.tappa?.luogoNome ?? '';
 
   /// Dove sta, se il posto è stato cercato e trovato (tela, 56).
-  late Coordinate? _posto = widget.tappa?.posto;
+  late Coordinate? _posto = widget.tappa?.posto ?? widget.dalLocale?.posto;
 
   /// Il posto di Google, e quando ne sono arrivate le coordinate (ADR-014).
-  late String? _google = widget.tappa?.placeId;
-  late String? _coordinateIl = widget.tappa?.coordinateIl;
+  late String? _google = widget.tappa?.placeId ?? widget.dalLocale?.placeId;
+  late String? _coordinateIl =
+      widget.tappa?.coordinateIl ??
+      (widget.dalLocale == null
+          ? null
+          : DateTime.now().toUtc().toIso8601String());
 
   /// Il nome e l'indirizzo di Google del posto appena scelto: si mostrano
   /// finché il foglio è aperto, non si salvano.
-  String? _etichetta;
+  late String? _etichetta = widget.dalLocale?.nome;
 
   /// Cosa mostrare come «Dove».
   String? get _dove => _etichetta ?? doveDellaTappa(_luogo, _google);
   late TipoTappa? _tipo = widget.tappa == null
-      ? TipoTappa.visita
+      ? widget.dalLocale?.tipo ?? TipoTappa.visita
       : widget.tappa!.tipoTappa;
   late Duration _durata =
-      widget.tappa?.durata ?? TipoTappa.visita.durataProposta;
+      widget.tappa?.durata ??
+      widget.dalLocale?.durata ??
+      TipoTappa.visita.durataProposta;
 
   /// Come ci si arriva dalla tappa prima (CR-07; tela, 170); `null` è «Come
-  /// ci vai?».
-  late Mezzo? _mezzo = widget.tappa?.mezzoTappa;
+  /// ci vai?». Un locale di «Qui vicino» è a due passi: a piedi.
+  late Mezzo? _mezzo =
+      widget.tappa?.mezzoTappa ??
+      (widget.dalLocale == null ? null : Mezzo.aPiedi);
   late String? _giornoId = _giornoValido(widget.giornoId);
 
   /// A che ora comincia: quella della tappa, o la proposta.

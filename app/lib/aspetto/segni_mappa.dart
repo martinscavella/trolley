@@ -22,6 +22,10 @@ const latoSegno = 48.0;
 /// Il segno sta al centro, e la mappa lo appoggia dal centro.
 const latoImmagineSegno = 72.0;
 
+/// Il numero di un posto che non è una tappa (un locale di «Qui vicino»):
+/// il segno mostra lo spillo.
+const senzaNumero = 0;
+
 /// Una tappa sulla mappa.
 class SegnoSullaMappa extends StatelessWidget {
   const SegnoSullaMappa({
@@ -64,6 +68,8 @@ class SegnoSullaMappa extends StatelessWidget {
         ? const Icon(Icons.check_rounded, size: 18, color: Colori.bianco)
         : colore == null && segno == SegnoTappa.saltata
         ? const Icon(Icons.redo_rounded, size: 16, color: Colori.bianco)
+        : numero == senzaNumero
+        ? const Icon(Icons.place_rounded, size: 17, color: Colori.bianco)
         : Text(
             '$numero',
             style: Testi.titoli(
@@ -234,6 +240,11 @@ class NumeroTappa extends StatelessWidget {
       SegnoTappa.fatta => Icon(
         Icons.check_rounded,
         size: lato * 0.55,
+        color: Colori.bianco,
+      ),
+      _ when numero == senzaNumero => Icon(
+        Icons.place_rounded,
+        size: lato * 0.5,
         color: Colori.bianco,
       ),
       _ => Text(

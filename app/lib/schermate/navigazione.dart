@@ -49,10 +49,16 @@ class SchermataNavigazione extends StatefulWidget {
     required this.tappa,
     required this.numero,
     this.orologio = DateTime.now,
+    this.unPosto = false,
   });
 
   final Viaggio viaggio;
   final Tappa tappa;
+
+  /// La meta non è una tappa del viaggio (un locale di «Qui vicino»,
+  /// CR-03): [tappa] è solo dove andare. Il mezzo scelto non si scrive da
+  /// nessuna parte, e all'arrivo non c'è niente da segnare.
+  final bool unPosto;
 
   /// Il suo numero nella giornata.
   final int numero;
@@ -378,7 +384,7 @@ class _SchermataNavigazioneState extends State<SchermataNavigazione> {
     setState(() => _cambio = true);
     try {
       final prima = tappa.mezzoTappa;
-      if (scelto != prima) {
+      if (scelto != prima && !widget.unPosto) {
         final scritto = await scriviIlMezzo(context, tappa, scelto);
         if (!scritto || !mounted) return;
         unawaited(
@@ -488,6 +494,7 @@ class _SchermataNavigazioneState extends State<SchermataNavigazione> {
   void _arrivato() {
     if (!mounted ||
         _arrivoMostrato ||
+        widget.unPosto ||
         widget.tappa.statoTappa != StatoTappa.daFare) {
       return;
     }

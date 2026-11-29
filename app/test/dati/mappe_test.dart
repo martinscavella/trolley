@@ -11,6 +11,7 @@ import 'package:trolley/dati/guida.dart';
 import 'package:trolley/dati/guida_google.dart';
 import 'package:trolley/dati/mappa_google.dart';
 import 'package:trolley/dati/mappe.dart';
+import 'package:trolley/dominio/vicini.dart';
 import 'package:trolley/dominio/tragitti.dart';
 
 import '../dominio/mezzi_pubblici_test.dart' show rispostaDiGoogle;
@@ -178,6 +179,66 @@ void main() {
       expect((q['lat'], q['lon'], q['raggio']), (41.152, -8.622, 40000.0));
       expect(r.body, isNot(contains('AIza')));
       expect(m.consumo.ricerche, 1);
+    });
+
+    test('qui vicino (CR-03): dove si è va arrotondato a 100 m, con la '
+        'scelta; tornano i locali, i chiusi per sempre no', () async {
+      risponde = (r) => http.Response(
+        jsonEncode({
+          'places': [
+            {
+              'id': 'ChIJ-majestic',
+              'displayName': {'text': 'Café Majestic'},
+              'location': {'latitude': 41.1470, 'longitude': -8.6065},
+              'primaryType': 'cafe',
+              'types': ['cafe', 'food'],
+              'utcOffsetMinutes': 0,
+              'currentOpeningHours': {
+                'openNow': true,
+                'nextCloseTime': '2026-10-17T23:30:00Z',
+              },
+            },
+            {
+              'id': 'ChIJ-chiuso',
+              'displayName': {'text': 'Chiuso'},
+              'location': {'latitude': 41.1, 'longitude': -8.6},
+              'businessStatus': 'CLOSED_PERMANENTLY',
+            },
+            {
+              'id': 'ChIJ-taberna',
+              'displayName': {'text': 'Taberna'},
+              'location': {'latitude': 41.1410, 'longitude': -8.6130},
+              'primaryType': 'portuguese_restaurant',
+            },
+            {
+              'id': 'ChIJ-senza-nome',
+              'location': {'latitude': 1, 'longitude': 2},
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+      final m = mappe();
+      final locali = await m.vicini(
+        viaggioId: 'porto',
+        intorno: (lat: 41.146812, lon: -8.614793),
+        categoria: CategoriaVicini.caffe,
+      );
+      final r = chieste.single;
+      expect(r.url.toString(), '$indirizzo/vicino');
+      final q = parametri(r);
+      expect(q['intorno'], {'lat': 41.147, 'lon': -8.615});
+      expect(q['categoria'], 'caffe');
+      expect(q['raggio'], raggioVicini);
+      expect([for (final l in locali) l.nome], ['Café Majestic', 'Taberna']);
+      expect(locali.first.tipo, TipoLocale.caffe);
+      expect(locali.first.apertoOra, isTrue);
+      expect(locali.first.cambiaAlle, DateTime.utc(2026, 10, 17, 23, 30));
+      expect(locali.last.tipo, TipoLocale.ristorante);
+      expect(locali.last.apertoOra, isNull);
+      expect(m.consumo.vicini, 1);
+      expect(m.consumo.proprieta['vicini'], 1);
     });
 
     test('senza una zona, ovunque, senza sessione se non c\'è', () async {
@@ -512,6 +573,7 @@ void main() {
       'destinazioni': 2,
       'mezzi': 1,
       'tragitti': 0,
+      'vicini': 0,
       'fermati': 0,
     });
     expect((prima - prima).nullo, isTrue);

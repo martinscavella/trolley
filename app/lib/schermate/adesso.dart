@@ -24,6 +24,7 @@ import '../dominio/calendario.dart';
 import '../dominio/divisione.dart';
 import '../dominio/documenti.dart';
 import '../dominio/mappa.dart';
+import '../dominio/orari.dart';
 import '../dominio/stato_viaggio.dart';
 import '../dominio/tappe.dart';
 import '../dominio/tragitti.dart';
@@ -39,6 +40,7 @@ import 'gesti_tappa.dart';
 import 'salta.dart';
 import 'giornata.dart';
 import 'permesso_posizione.dart';
+import 'qui_vicino.dart';
 import 'spese.dart';
 import 'tappa.dart';
 import 'tragitto.dart';
@@ -527,6 +529,40 @@ class _VistaAdesso extends StatelessWidget {
       ? const []
       : [for (final c in tappeDelGiorno(g, tappe)) c.tappa];
 
+  /// «Qui vicino» intorno a dove si è (CR-03; tela, 182). Se il telefono
+  /// non lo sa ancora lo chiede una volta; senza, lo dice.
+  Future<void> _apriQuiVicino(BuildContext context) async {
+    final posizione = Servizi.of(context).posizione;
+    var dove = qui;
+    if (dove == null &&
+        await posizione.permesso() == PermessoPosizione.concesso) {
+      dove = await posizione.qui();
+    }
+    if (!context.mounted) return;
+    if (dove == null) {
+      mostraMessaggio(
+        context,
+        'Senza la posizione non so che cosa c\'è intorno a te: aprilo da una '
+        'tappa, sotto «Info».',
+      );
+      return;
+    }
+    final adesso = this.adesso;
+    final alle = Duration(hours: adesso.hour, minutes: adesso.minute);
+    await apri<void>(
+      context,
+      SchermataQuiVicino(
+        viaggio: viaggio,
+        giorni: giorni,
+        tappe: tappe,
+        intorno: dove,
+        da: DaDoveVicini.adesso,
+        giornoId: giorno?.id,
+        ora: alPasso(alle + passoOrario),
+      ),
+    );
+  }
+
   /// Una tappa che c'è apre il suo dettaglio (tela, 156); una nuova, il
   /// foglio.
   Future<void> _apriTappa(BuildContext context, {Tappa? tappa}) => tappa != null
@@ -653,6 +689,18 @@ class _VistaAdesso extends StatelessWidget {
             finita: stato.finita,
             onAggiungi: () => _apriTappa(context),
           ).entra(context, ritardo: Ritmo.passo),
+        // Caffè, ristoranti e bar intorno (CR-03; tela, 181).
+        if (giorno != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: ConLaRete(
+              builder: (context, rete) => RigaQuiVicino(
+                intorno: 'a te',
+                rete: rete,
+                onTap: () => _apriQuiVicino(context),
+              ),
+            ),
+          ),
         if (dopo != null) ...[
           _Etichetta(
             stato.traQuanto == null
