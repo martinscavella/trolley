@@ -411,8 +411,9 @@ Otto richieste decise il 25 novembre 2026 ([decisioni](decisioni/prodotto.md#le-
 | **CR-05 · Adesso sa quando partire** | Non mostrare come imminente una tappa fra quattro ore; notifiche, anche dalla posizione ([09](prodotto/09-durante-il-viaggio.md), 13–17). **Passo 1, il 28 novembre 2026** (tela, 177–180): il tempo libero, «Parti fra…» un quarto d'ora prima dell'ora di partire, il tragitto da dove si è (posizione a 100 m, di nuovo dopo 300 m, solo con «Adesso» aperta), «Portami», «Come ci vai?» e il mezzo più veloce quando non si arriva (regola 17, che chiude anche l'ultimo pezzo della CR-07); eventi `partito_da_adesso` e `tragitto_sistemato` con `da: adesso`. Nessuna migrazione. Da provare camminando. **Passo 2, il 29 novembre 2026** (tela, 83, 84): la notifica «Parti fra 10 min per …», dieci minuti prima dell'ora di partire, dal tragitto dalla tappa prima; si spegne a parte e apre «Adesso». Da provare in viaggio: che arrivi all'ora giusta. Resta il passo 3 (le notifiche con la posizione «sempre», regola 16, che aspetta la domanda 27 per l'avvocato) | Passi 1 e 2 fatti |
 | **CR-02 · La mappa di dove sei** | La mappa sulla zona in cui si è ([08](prodotto/08-mappa.md), 8). **Costruita il 29 novembre 2026** (tela, 159): «Dove sei», «Oggi», «Viaggio»; la linea dritta da te alla tappa dopo con la stima; evento `vista_mappa_scelta`. Da provare camminando | Fatta |
 | **CR-03 · Qui vicino e gli orari** | Locali vicini, aperti o chiusi, e gli orari ([08](prodotto/08-mappa.md), 9–10). **Passo 1, il 29 novembre 2026** (tela, 181–184): «Qui vicino» da «Adesso» e dalla tappa, con `/mappe/vicino` (Nearby Search, contata come ricerca); eventi `qui_vicino_cercato` e `locale_vicino_scelto`. **La funzione `mappe` va ripubblicata.** Da verificare il costo: Nearby Search con gli orari è Enterprise, 1000 gratis al mese per tutta l'app. **Passo 2, gli orari delle tappe, il 29 novembre 2026** (tela, 185–186): `/mappe/orari` quando si aggiorna il viaggio, una volta per posto e per giorno, per le tappe da fare dei prossimi sette giorni; si tiene solo il verdetto; giornata in giallo, proposte nel dettaglio; eventi `orari_controllati` e `tappa_spostata_quando_aperta`. **La funzione `mappe` va ripubblicata** (anche per `/orari`). Da guardare: quanto costano gli orari (Enterprise: ogni posto ogni giorno, per ogni persona del gruppo), e se le feste servono (`currentOpeningHours`) | Costruita, da provare |
-| **CR-01 · La guida** | Storia e curiosità dei luoghi vicini ([09](prodotto/09-durante-il-viaggio.md), 18) | |
-| **CR-08 · Il viaggio raccontato** | Un riepilogo in stile Wrapped, con i traguardi animati ([10](prodotto/10-chiusura-e-ricordo.md), 10–14) | Per ultima |
+| **CR-01 · La guida** | Storia e curiosità dei luoghi vicini ([09](prodotto/09-durante-il-viaggio.md), 18). **Costruita il 30 novembre 2026** ([ADR-016](tecnico/adr/016-i-racconti-dei-luoghi.md); tela, 187–191): voci di Wikipedia, schede scritte da Claude Haiku 5.5 con la funzione `racconti`, tetto di 20 al giorno. **Da fare per l'utente**: il segreto `ANTHROPIC_API_KEY`, la migrazione `20261130090000_racconti.sql` (con la prova `supabase/tests/racconti.sql`), pubblicare la funzione `racconti`. Da guardare: «vicino» con la posizione a ~100 m; la voce su Android mai provata | Costruita, da provare |
+| ~~**CR-08 · Il viaggio raccontato**~~ | Un riepilogo in stile Wrapped, con i traguardi animati ([10](prodotto/10-chiusura-e-ricordo.md), 10–14). **Costruito il 4 dicembre 2026** (tela, 192–202): il racconto alla chiusura al posto del riepilogo, dal passaporto e dal riepilogo; i momenti dalle foto del telefono (canale `trolley/foto`, mai fuori) o dal programma; l'immagine per le storie; la notifica del giorno dopo. Eventi `racconto_viaggio_aperto`, `racconto_viaggio_visto`, `momenti_scelti`, `racconto_viaggio_condiviso`, `permesso_foto`. **Da provare sull'iPhone** con un viaggio vero e le sue foto; il canale delle foto su Android non è mai stato aperto su un telefono | ✅ 4 dicembre 2026, da provare sul telefono |
+| ~~**I modelli di Apple per i racconti**~~ | Chiesto dall'utente il 4 dicembre 2026, provato sull'iPhone lo stesso giorno: non inventa, ma scrive peggio. **Deciso: si resta su Haiku 5.5** ([ADR-016](tecnico/adr/016-i-racconti-dei-luoghi.md#alternative-considerate-i-modelli-di-apple-4-dicembre-2026)) | ✅ 4 dicembre 2026 |
 
 **Da verificare prima di costruire con Google** ([ADR-014](tecnico/adr/014-google-maps-platform.md)):
 
@@ -426,8 +427,26 @@ Otto richieste decise il 25 novembre 2026 ([decisioni](decisioni/prodotto.md#le-
 | **La guida provata camminando** | Le prove la fingono: l'intestazione di Google, quanto manca, l'arrivo che apre «Sei qui», lo schermo spento, «Fine» a metà strada vanno visti su un telefono, a piedi | Subito, sull'iPhone |
 | **La guida e la mappa su Android** | Il plugin chiede API 24 e il desugaring `nio`, già messi; il primo APK con la guida non è mai stato aperto su un telefono | Con il primo telefono Android |
 | **Il segreto `GEOAPIFY_CHIAVE`** | La funzione `mappe` non lo legge più dal 26 novembre 2026: si può togliere dal server, e chiudere l'account di Geoapify | Quando si vuole |
-| **I contenuti di Google dati a un modello** | La scheda della guida (CR-01) si scrive da Wikipedia e dal nome del luogo finché non è chiaro se le condizioni lo permettono | Prima della CR-01 |
+| ~~**I contenuti di Google dati a un modello**~~ | Superato il 30 novembre 2026: la scheda della guida (CR-01) si scrive solo dalla voce di Wikipedia, e i luoghi sono le voci di Wikipedia ([ADR-016](tecnico/adr/016-i-racconti-dei-luoghi.md)) | ✅ |
 | **Il budget della demo** | Per ora il tetto è unico per tutta l'app, alle quote gratuite: chi lo consuma lo consuma per tutti | Prima della demo |
+
+### Le live activity e i widget, chiesti dall'utente il 4 dicembre 2026
+
+Per chi è in giro e non ha voglia di aprire l'app. Proposte di Claude: la giornata in tasca con «Fatta» e «Salta» sullo schermo bloccato; «Scendi fra 2 fermate» coi mezzi; il posto che chiude; il tempo libero; «Ascolta» il racconto vicino a un luogo; il biglietto di adesso (con Face ID, mai il codice sullo schermo bloccato); «+ Spesa» nel Centro di Controllo o sul tasto Azione; i widget del budget del giorno e di prima di partire.
+
+**Provato sull'iPhone il 4 dicembre 2026**, con un'app di prova fuori dal repository e il team gratuito:
+
+| Cosa | Esito |
+|---|---|
+| Gruppo di app (app, widget e controllo leggono gli stessi dati) | ✅ si firma con il team gratuito; il widget lo legge |
+| Live activity avviata dall'app | ✅ |
+| «Fatta» toccato sullo schermo bloccato | ✅ fa partire l'app in sottofondo, che legge la posizione (±10 m, permesso «mentre usi l'app») e aggiorna la live activity: una tappa segnata così può contare per la verifica, e il gesto passa dall'app, dove sta la coda |
+| Controllo «+ Spesa» nel Centro di Controllo | ✅ gira nell'estensione dei widget, senza aprire l'app, e scrive nel gruppo: il gesto va messo in una coda che l'app svuota (regola 7) |
+| Avvio della live activity senza aprire l'app | ❌ senza il programma sviluppatori (push): parte quando si apre «Adesso» |
+
+| Voce | Cosa la chiude | Quando |
+|---|---|---|
+| **Quali costruire** | Scelte dall'utente il 4 dicembre 2026: la giornata in tasca (con il posto che chiude e il tempo libero dentro), «Scendi fra 2 fermate» coi mezzi, «+ Spesa» nel Centro di Controllo. Disegnate sulla tela lo stesso giorno (203–210, nota n42): da rivedere, poi da costruire | Da rivedere sulla tela |
 
 ### Le prossime, chieste dall'utente il 26 ottobre 2026
 

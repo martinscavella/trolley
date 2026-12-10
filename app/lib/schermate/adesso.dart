@@ -30,6 +30,8 @@ import '../dominio/tappe.dart';
 import '../dominio/tragitti.dart';
 import '../dominio/valute.dart';
 import '../misurazione/misurazione.dart';
+import '../dati/errori.dart';
+import '../dominio/racconti.dart';
 import '../servizi.dart';
 import 'dettaglio_tappa.dart';
 import 'con_la_rete.dart';
@@ -41,6 +43,7 @@ import 'salta.dart';
 import 'giornata.dart';
 import 'permesso_posizione.dart';
 import 'qui_vicino.dart';
+import 'racconto.dart';
 import 'spese.dart';
 import 'tappa.dart';
 import 'tragitto.dart';
@@ -132,6 +135,15 @@ class _SchermataAdessoState extends State<SchermataAdesso>
   StreamSubscription<Coordinate>? _daLontano;
   _Vista _vista = _Vista.adesso;
 
+  /// Le voci di Wikipedia intorno a [_qui] (CR-01; tela, 187), chieste di
+  /// nuovo quando ci si sposta di un centinaio di metri; e dove le si è
+  /// chieste.
+  List<LuogoDaRaccontare> _luoghi = const [];
+  Coordinate? _luoghiA;
+
+  /// I luoghi già proposti in questa apertura: si contano una volta.
+  final _proposti = <String>{};
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -203,8 +215,35 @@ class _SchermataAdessoState extends State<SchermataAdesso>
     if (await posizione.permesso() != PermessoPosizione.concesso) return;
     if (_daLontano != null || !mounted) return;
     _daLontano = posizione.seguiDaLontano().listen((p) {
-      if (mounted) setState(() => _qui = p);
+      if (!mounted) return;
+      setState(() => _qui = p);
+      unawaited(_cercaLuoghi(p));
     }, onError: (Object _) {});
+  }
+
+  /// Le voci intorno a [qui], se ci si è spostati da dove le si è chieste:
+  /// con la rete, durante il viaggio. Senza, restano quelle di prima.
+  Future<void> _cercaLuoghi(Coordinate qui) async {
+    final servizi = Servizi.of(context);
+    if (!servizi.racconti.disponibili || !servizi.rete.disponibile) return;
+    final prima = _luoghiA;
+    if (prima != null && distanzaInMetri(prima, qui) < 100) return;
+    _luoghiA = qui;
+    try {
+      final luoghi = await servizi.racconti.vicini(qui);
+      if (mounted) setState(() => _luoghi = luoghi);
+    } on ErroreTrolley {
+      _luoghiA = prima;
+    }
+  }
+
+  /// «Sei vicino al …» si vede: si conta una volta per luogo.
+  void _proposto(LuogoDaRaccontare luogo) {
+    if (!_proposti.add(luogo.chiave)) return;
+    unawaited(
+      Servizi.of(context).misurazione
+          .registra(Eventi.raccontoProposto, {'viaggio_id': widget.viaggioId}),
+    );
   }
 
   @override
@@ -289,6 +328,8 @@ class _SchermataAdessoState extends State<SchermataAdesso>
         adesso: adesso,
         inCoda: coda.length,
         qui: _qui,
+        vicinoA: _qui == null ? null : luogoVicino(_qui!, _luoghi),
+        onProposto: _proposto,
       ),
       _Vista.oggi => _VistaGiorno(
         viaggio: viaggio,
@@ -505,6 +546,8 @@ class _VistaAdesso extends StatelessWidget {
     required this.adesso,
     required this.inCoda,
     this.qui,
+    this.vicinoA,
+    this.onProposto,
   });
 
   final Viaggio viaggio;
@@ -523,6 +566,10 @@ class _VistaAdesso extends StatelessWidget {
 
   /// Dove si è, se il telefono lo sa.
   final Coordinate? qui;
+
+  /// Il luogo da raccontare entro 150 metri (CR-01; tela, 187).
+  final ({LuogoDaRaccontare luogo, double metri})? vicinoA;
+  final ValueChanged<LuogoDaRaccontare>? onProposto;
 
   /// Le tappe di un giorno in ordine d'orario (04, regola 25).
   List<Tappa> _del(Giorno? g) => g == null
@@ -689,6 +736,33 @@ class _VistaAdesso extends StatelessWidget {
             finita: stato.finita,
             onAggiungi: () => _apriTappa(context),
           ).entra(context, ritardo: Ritmo.passo),
+        // Un luogo da raccontare, qui vicino (CR-01; tela, 187).
+        if (giorno != null && vicinoA != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Builder(
+              builder: (context) {
+                final v = vicinoA!;
+                WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => onProposto?.call(v.luogo),
+                );
+                return RigaRaccontamelo(
+                  key: ValueKey('racconto-${v.luogo.chiave}'),
+                  titolo: seiVicinoA(v.luogo.titolo),
+                  sottotitolo: 'Raccontamelo: la storia e tre curiosità',
+                  onTap: () => apri<void>(
+                    context,
+                    SchermataRacconto(
+                      viaggioId: viaggio.id,
+                      luogo: v.luogo,
+                      da: DaDoveRacconto.adesso,
+                      metri: v.metri,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         // Caffè, ristoranti e bar intorno (CR-03; tela, 181).
         if (giorno != null)
           Padding(

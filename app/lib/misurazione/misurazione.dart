@@ -132,10 +132,28 @@ abstract final class Eventi {
 
   /// Una tappa chiusa a quell'ora spostata con una proposta (CR-03, passo 2).
   static const tappaSpostataQuandoAperta = 'tappa_spostata_quando_aperta';
+
+  /// «Raccontamelo» (CR-01): da dove, e com'è andata — letto dal telefono,
+  /// già scritto, scritto ora, fermato dal tetto, senza rete, non riuscito.
+  static const raccontoAperto = 'racconto_aperto';
+  static const raccontoAscoltato = 'racconto_ascoltato';
+  static const raccontoSegnalato = 'racconto_segnalato';
+
+  /// Quando «Sei vicino al …» si vede in «Adesso»: una volta per luogo.
+  static const raccontoProposto = 'racconto_proposto';
   static const percorsoCoiMezzi = 'percorso_coi_mezzi';
   static const tragittoChiesto = 'tragitto_chiesto';
   static const appDelMezzoAperta = 'app_del_mezzo_aperta';
   static const passiDeiMezziAperti = 'passi_dei_mezzi_aperti';
+
+  /// Il viaggio raccontato (CR-08): da dove si apre, fin dove lo si guarda,
+  /// le foto scelte (quante, mai quali), la condivisione e il permesso alle
+  /// foto.
+  static const raccontoViaggioAperto = 'racconto_viaggio_aperto';
+  static const raccontoViaggioVisto = 'racconto_viaggio_visto';
+  static const momentiScelti = 'momenti_scelti';
+  static const raccontoViaggioCondiviso = 'racconto_viaggio_condiviso';
+  static const permessoFoto = 'permesso_foto';
 }
 
 class Misurazione {

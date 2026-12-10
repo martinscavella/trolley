@@ -17,6 +17,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthClientOptions, SupabaseClient;
+import 'package:trolley/dati/voce.dart';
+import 'package:trolley/dati/foto.dart';
+import 'package:trolley/dominio/racconto_viaggio.dart';
+import 'package:trolley/dati/racconti.dart';
 import 'package:trolley/aspetto/tema.dart';
 import 'package:trolley/configurazione.dart';
 import 'package:trolley/dati/acquisizione.dart';
@@ -2456,6 +2460,9 @@ class Ambiente {
 
   final mappe = MappeFinte();
   final guida = GuidaFinta();
+  final racconti = RaccontiFinti();
+  final voce = VoceFinta();
+  final foto = FotoFinte();
   final posizione = PosizioneFinta();
   final mappeDelTelefono = MappeDelTelefonoFinte();
   final pagine = PagineFinte();
@@ -2491,6 +2498,9 @@ class Ambiente {
     partePubblica: partePubblica,
     telefono: verifica,
     promemoria: promemoria,
+    racconti: racconti,
+    voce: voce,
+    foto: foto,
     child: figlio,
   );
 
@@ -2651,6 +2661,14 @@ class PagineFinte implements PagineDelSito {
     aperte.add(pagina);
     return true;
   }
+
+  final indirizziAperti = <Uri>[];
+
+  @override
+  Future<bool> apriIndirizzo(Uri indirizzo) async {
+    indirizziAperti.add(indirizzo);
+    return true;
+  }
 }
 
 /// La mappa finta: i segni in fila al centro, toccabili come sulla mappa
@@ -2711,4 +2729,123 @@ class _ControlloFinto implements ControlloMappa {
   @override
   Future<void> vai(Coordinate posto, double zoom) async =>
       _inquadrature.add([posto]);
+}
+
+/// I racconti dei luoghi senza server (CR-01): le voci e le schede che si
+/// danno, e quello che si è chiesto.
+class RaccontiFinti implements Racconti {
+  @override
+  bool disponibili = true;
+
+  /// Le voci che ci sono intorno, dovunque si chieda.
+  final luoghi = <LuogoDaRaccontare>[];
+
+  /// Le schede già scritte sul server, per chiave.
+  final scritte = <String, Racconto>{};
+
+  /// Quelle che si scrivono quando le si chiede, per chiave.
+  final daScrivere = <String, Racconto>{};
+
+  /// Al tetto delle schede nuove.
+  bool tetto = false;
+
+  final viciniChiesti = <Coordinate>[];
+  final schedeChieste = <String>[];
+  final segnalazioni = <(String, MotivoSegnalazione)>[];
+
+  @override
+  Future<List<LuogoDaRaccontare>> vicini(Coordinate intorno) async {
+    viciniChiesti.add(intorno);
+    return luoghi;
+  }
+
+  @override
+  Future<({Racconto racconto, bool nuova})> scheda(String chiave) async {
+    schedeChieste.add(chiave);
+    if (scritte[chiave] case final r?) return (racconto: r, nuova: false);
+    if (tetto) {
+      throw const ErroreTrolley(
+        'Per oggi le schede nuove sono finite: domani se ne scrivono altre. '
+        'Quelle già scritte si aprono lo stesso.',
+        codice: codiceTettoRacconti,
+      );
+    }
+    final r = daScrivere[chiave];
+    if (r == null) {
+      throw const ErroreTrolley(
+        'Su questo posto Wikipedia non dice abbastanza per una scheda.',
+      );
+    }
+    scritte[chiave] = r;
+    return (racconto: r, nuova: true);
+  }
+
+  @override
+  Future<void> segnala(String chiave, MotivoSegnalazione motivo) async {
+    segnalazioni.add((chiave, motivo));
+  }
+}
+
+/// La voce senza altoparlante: dice che cosa ha letto, e legge finché non la
+/// si ferma o non si chiama [finisci].
+/// Le foto del telefono, finte: il permesso si sceglie, e le anteprime sono
+/// un pixel. Conta che cosa si è chiesto.
+class FotoFinte implements FotoDelTelefono {
+  PermessoFoto stato = PermessoFoto.nonChiesto;
+
+  /// Che cosa risponde il telefono quando si chiede il permesso.
+  PermessoFoto risposta = PermessoFoto.tutte;
+  final foto = <FotoDelViaggio>[];
+  final chieste = <String>[];
+
+  /// Un PNG di un pixel.
+  static final pixel = Uint8List.fromList(
+    base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+    ),
+  );
+
+  @override
+  Future<PermessoFoto> permesso() async => stato;
+
+  @override
+  Future<PermessoFoto> chiediPermesso() async {
+    chieste.add('permesso');
+    return stato = risposta;
+  }
+
+  @override
+  Future<List<FotoDelViaggio>> scattateFra(DateTime a, DateTime b) async {
+    chieste.add('scattate');
+    return stato == PermessoFoto.tutte || stato == PermessoFoto.alcune
+        ? List.of(foto)
+        : const [];
+  }
+
+  @override
+  Future<Uint8List?> anteprima(String id, {int lato = 600}) async =>
+      foto.any((f) => f.id == id) ? pixel : null;
+}
+
+class VoceFinta implements Voce {
+  final letti = <String>[];
+  Completer<void>? _lettura;
+
+  bool get legge => _lettura != null;
+
+  @override
+  Future<void> leggi(String testo) {
+    finisci();
+    letti.add(testo);
+    _lettura = Completer<void>();
+    return _lettura!.future;
+  }
+
+  void finisci() {
+    _lettura?.complete();
+    _lettura = null;
+  }
+
+  @override
+  Future<void> ferma() async => finisci();
 }

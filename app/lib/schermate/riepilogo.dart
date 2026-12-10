@@ -22,6 +22,7 @@ import '../dominio/valute.dart';
 import '../servizi.dart';
 import 'mappamondo.dart';
 import 'passaporto.dart';
+import 'racconto_viaggio.dart';
 import 'sezioni.dart';
 import 'spese.dart';
 import 'traguardi.dart';
@@ -56,6 +57,7 @@ class _Dati {
 /// nuovo, i saldi ancora aperti. Verificato: il timbro e i traguardi presi.
 /// Non verificato: lo stesso riepilogo, senza timbro né traguardi, senza
 /// rimproveri e senza dire che cosa sarebbe servito (10, casi limite).
+/// Alla chiusura viene dopo il racconto (CR-08), con «Rivedi il racconto».
 /// Si legge dalla copia, anche senza rete.
 class SchermataRiepilogo extends StatefulWidget {
   const SchermataRiepilogo({super.key, required this.viaggioId});
@@ -228,17 +230,30 @@ class _SchermataRiepilogoState extends State<SchermataRiepilogo> {
               ],
               const SizedBox(height: 18),
               PulsanteGrande(
-                etichetta: 'Guarda il passaporto',
+                etichetta: 'Rivedi il racconto',
+                colore: Colori.cobalto,
                 icona: icona(
-                  ios: CupertinoIcons.tickets,
-                  android: Icons.confirmation_number_outlined,
+                  ios: CupertinoIcons.play_rectangle,
+                  android: Icons.slideshow_rounded,
                 ),
+                onPressed: () => apriRaccontoViaggio(
+                  context,
+                  v.id,
+                  da: DaDoveRacconto.riepilogo,
+                ),
+              ).entra(context, ritardo: Ritmo.passo * 3),
+              const SizedBox(height: 4),
+              TextButton(
                 // La sezione Passaporto, se c'è (ADR-013).
                 onPressed: () => switch (SchermataSezioni.aperta) {
                   final sezioni? => sezioni.apriLaSezione(Sezione.passaporto),
                   null => apri<void>(context, const SchermataPassaporto()),
                 },
-              ).entra(context, ritardo: Ritmo.passo * 3),
+                child: Text(
+                  'Guarda il passaporto',
+                  style: Testi.pulsante.copyWith(color: Colori.inchiostro),
+                ),
+              ),
             ],
           ),
         ),

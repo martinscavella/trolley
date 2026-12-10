@@ -12,8 +12,11 @@ import 'dati/pagine.dart';
 import 'dati/parte_pubblica.dart';
 import 'dati/posizione.dart';
 import 'dati/promemoria.dart';
+import 'dati/foto.dart';
+import 'dati/racconti.dart';
 import 'dati/rete.dart';
 import 'dati/telefono.dart';
+import 'dati/voce.dart';
 import 'invito/ingresso_da_invito.dart';
 import 'misurazione/misurazione.dart';
 
@@ -37,6 +40,9 @@ class Servizi extends InheritedWidget {
     required this.partePubblica,
     required this.telefono,
     required this.promemoria,
+    this.racconti = const RaccontiAssenti(),
+    this.voce = const VoceDelTelefono(),
+    this.foto = const FotoAssenti(),
     required super.child,
   });
 
@@ -76,6 +82,16 @@ class Servizi extends InheritedWidget {
 
   /// I promemoria che il telefono si programma da solo (14-notifiche.md).
   final Promemoria promemoria;
+
+  /// I racconti dei luoghi, «Raccontamelo» (CR-01, ADR-016).
+  final Racconti racconti;
+
+  /// La voce del telefono, per «Ascolta».
+  final Voce voce;
+
+  /// Le foto del telefono, per i momenti del racconto (CR-08): non lasciano
+  /// mai il telefono.
+  final FotoDelTelefono foto;
 
   static Servizi of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<Servizi>()!;

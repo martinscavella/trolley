@@ -21,6 +21,10 @@ enum TipoNotifica {
   /// a un'ora del giorno.
   oraDiPartire('ora_di_partire', null),
   ideaCheScade('idea_che_scade', Duration(hours: 10)),
+
+  /// «Porto è finito: ecco il racconto» (CR-08; 10, regola 10): alle 10 del
+  /// giorno dopo la fine, se il racconto non si è ancora visto.
+  raccontoPronto('racconto_pronto', Duration(hours: 10)),
   unAnnoFa('un_anno_fa', Duration(hours: 10));
 
   const TipoNotifica(this.codice, this.ora);
@@ -58,6 +62,7 @@ class ViaggioPerLeNotifiche {
     this.traguardi = 0,
     this.giorni = const [],
     this.partenze = const [],
+    this.raccontoVisto = true,
   });
 
   final String id;
@@ -88,6 +93,9 @@ class ViaggioPerLeNotifiche {
 
   /// Le tappe per cui si sa quando partire (partenzeDelGiorno).
   final List<PartenzaDaAvvisare> partenze;
+
+  /// Il racconto del viaggio si è già aperto su questo telefono (CR-08).
+  final bool raccontoVisto;
 }
 
 // ─── L'ora di partire (CR-05; 09, regola 15) ────────────────────────────
@@ -372,6 +380,41 @@ List<Notifica> notificheDa(
             ),
           );
         }
+      case StatoViaggio.chiuso || StatoViaggio.idea || StatoViaggio.archiviato:
+        break;
+    }
+    // Il racconto, il giorno dopo la fine (CR-08): si programma già mentre
+    // il viaggio è in corso, e arriva solo quel giorno. Mai per un viaggio
+    // aggiunto a mano.
+    final fineViaggio = v.fine;
+    if ((v.stato == StatoViaggio.definito ||
+            v.stato == StatoViaggio.inCorso ||
+            v.stato == StatoViaggio.chiuso) &&
+        !v.importato &&
+        !v.raccontoVisto &&
+        fineViaggio != null) {
+      final dopo = soloData(fineViaggio).add(const Duration(days: 1));
+      final giorni = v.inizio == null
+          ? null
+          : giorniDiCalendario(v.inizio!, fineViaggio);
+      aggiungi(
+        tipo: TipoNotifica.raccontoPronto,
+        chiave: 'racconto_pronto:${v.id}',
+        dal: dopo,
+        al: dopo,
+        viaggio: v,
+        parole: (_) => (
+          citta == null
+              ? 'Il viaggio è finito: ecco il racconto'
+              : '$citta è finito: ecco il racconto',
+          giorni == null
+              ? 'Da rivedere, e da condividere.'
+              : '${giorni == 1 ? 'Un giorno' : '$giorni giorni'} da rivedere, '
+                    'e da condividere.',
+        ),
+      );
+    }
+    switch (v.stato) {
       case StatoViaggio.chiuso:
         // Un viaggio aggiunto a mano è finito chissà quando: niente
         // anniversario (fase 4.3).
@@ -392,7 +435,10 @@ List<Notifica> notificheDa(
             '${[giorni == 1 ? 'Un giorno' : '$giorni giorni', if (v.traguardi == 1) 'un traguardo', if (v.traguardi > 1) '${v.traguardi} traguardi'].join(', ')}.',
           ),
         );
-      case StatoViaggio.idea || StatoViaggio.archiviato:
+      case StatoViaggio.definito ||
+          StatoViaggio.inCorso ||
+          StatoViaggio.idea ||
+          StatoViaggio.archiviato:
         break;
     }
   }

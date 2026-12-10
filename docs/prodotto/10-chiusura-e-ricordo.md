@@ -31,11 +31,13 @@ Far sì che un viaggio lasci qualcosa invece di svanire. È la fase su cui poggi
 
 Chiesto dall'utente dopo Copenaghen (CR-08, [decisioni](../decisioni/prodotto.md#le-richieste-dopo-copenaghen-25-novembre-2026)), da costruire.
 
-10. **Ogni viaggio chiuso ha il suo racconto**, in stile Wrapped: schermate che scorrono come le storie — i numeri del viaggio (giorni, tappe fatte, chilometri dai tragitti, il mezzo più usato, la spesa, i paesi e le città nuovi), i momenti, i traguardi, e una schermata finale. Si apre dal riepilogo di chiusura e dal viaggio nel passaporto.
+10. **Ogni viaggio chiuso ha il suo racconto**, in stile Wrapped: schermate che scorrono come le storie — i numeri del viaggio (giorni, tappe fatte, chilometri dai tragitti, il mezzo più usato, la spesa, i paesi e le città nuovi), i momenti, i traguardi, e una schermata finale. **Alla chiusura si apre da solo**, al posto del riepilogo, che viene dopo l'ultima schermata con i saldi; poi si riapre dal viaggio nel passaporto. Il giorno dopo la fine, se non l'ha ancora visto, la persona riceve una notifica che lo apre ([14](14-notifiche.md)). Niente musica, per ora.
 11. **I momenti sono foto del telefono**: con il permesso alle foto, Trolley ne propone alcune scattate nei giorni del viaggio e vicino alle tappe, e la persona le cambia. **Le foto non lasciano mai il telefono**, come i documenti ([03](../tecnico/03-documenti-sul-dispositivo.md)): né il server né la copia le conoscono. Senza permesso, i momenti vengono dal programma (la prima tappa, il giorno più pieno, la tappa più lontana).
 12. **I traguardi, con le loro animazioni, solo se il viaggio è verificato** (regola 4). Un viaggio non verificato ha il suo racconto senza quella schermata, e non si dice cosa mancava.
 13. **Si condivide**: l'ultima schermata diventa un'immagine verticale per le storie, che la persona manda dove vuole dal foglio di condivisione del telefono. Senza dati sensibili: niente importi esatti, orari, documenti o nomi degli altri; delle foto solo quelle scelte.
 14. **È gratuito**, come traguardi e mappamondo (regola 7).
+
+**Costruito il 4 dicembre 2026** (tela, 192–202). Le storie scorrono da sole ogni sei secondi; un tocco a destra va avanti, a sinistra indietro, tenendo premuto si fermano; il finale aspetta. I numeri: le tappe fatte e saltate, la strada fatta con il mezzo più usato (dalla stima dei tragitti, ADR-015), la spesa con la propria parte, il paese o la città nuovi. I momenti: fino a tre foto scattate nei giorni del viaggio entro 500 m da una tappa non saltata, una per giorno finché ce ne sono; senza permesso o senza foto, la prima tappa, il giorno più pieno e la tappa più lontana. La cartolina e l'immagine da condividere (1080 × 1920) hanno il biglietto, i giorni, le tappe fatte, la strada, il paese nuovo, il timbro se verificato e le foto scelte, con un interruttore per toglierle. Le regole in `dominio/racconto_viaggio.dart`.
 
 ---
 

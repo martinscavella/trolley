@@ -217,6 +217,14 @@ class Promemoria {
     final traguardi = await (_db.select(
       _db.traguardi,
     )..where((t) => t.viaggioId.isIn(ids))).get();
+    // I racconti già visti su questo telefono (CR-08): il segno del
+    // riepilogo, che alla chiusura è il racconto.
+    final visti = {
+      for (final i in await (_db.select(
+        _db.impostazioni,
+      )..where((i) => i.chiave.like('riepilogo_visto:%'))).get())
+        i.chiave.substring('riepilogo_visto:'.length),
+    };
 
     Map<String, int> conta(Iterable<String> chiavi) {
       final conti = <String, int>{};
@@ -262,6 +270,7 @@ class Promemoria {
             diNessuno: valigia.diNessuno,
             documenti: documentiDel[v.id] ?? 0,
             traguardi: traguardiDel[v.id] ?? 0,
+            raccontoVisto: visti.contains(v.id),
             giorni: [
               for (final g in giorni)
                 if (g.viaggioId == v.id)

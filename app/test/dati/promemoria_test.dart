@@ -46,8 +46,14 @@ void main() {
   });
 
   /// Un viaggio a Porto che parte fra [inizio] giorni, con una cosa nella
-  /// propria valigia ancora da mettere.
-  Future<void> partenza({int inizio = 4, int fine = 6}) async {
+  /// propria valigia ancora da mettere. Il suo racconto è già visto, se non
+  /// si dice [racconto]: la sua notifica ha la sua prova.
+  Future<void> partenza({
+    int inizio = 4,
+    int fine = 6,
+    bool racconto = false,
+  }) async {
+    if (!racconto) await ambiente.archivio.segnaRiepilogoVisto('v');
     ambiente.server
       ..viaggi.add(
         rigaViaggio(
@@ -69,6 +75,25 @@ void main() {
   ];
 
   List<Notifica> programmate() => ambiente.notifiche.programmate;
+
+  test('il racconto: il giorno dopo la fine, finché non lo si è visto '
+      '(CR-08)', () async {
+    ambiente.notifiche.attive = true;
+    await partenza(racconto: true);
+    await promemoria.ripianifica();
+    final racconto = [
+      for (final n in programmate())
+        if (n.tipo == TipoNotifica.raccontoPronto) n,
+    ];
+    expect(racconto.single.quando, alle(7, 10));
+
+    await ambiente.archivio.segnaRiepilogoVisto('v');
+    await promemoria.ripianifica();
+    expect(
+      programmate().where((n) => n.tipo == TipoNotifica.raccontoPronto),
+      isEmpty,
+    );
+  });
 
   test('senza il permesso non si programma niente; con il permesso, dalla '
       'copia', () async {
@@ -207,6 +232,7 @@ void main() {
         ..tappe.add(rigaDiTappa('t', viaggio: 'v', giorno: 'g'));
       await ambiente.accedi();
       await ambiente.archivio.aggiornaCopia();
+      await ambiente.archivio.segnaRiepilogoVisto('v');
 
       await promemoria.ripianifica();
       final [n] = programmate();

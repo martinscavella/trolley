@@ -63,6 +63,15 @@ Non essendoci esperimenti prima di costruire, **questa è l'unica verifica rimas
 | `partito_da_adesso` | viaggio, mezzo, se con quel mezzo si arrivava tardi | Se «Adesso» che dice quando partire fa partire davvero da lì (CR-05, regola 13 di [09](../prodotto/09-durante-il-viaggio.md)) |
 | `vista_mappa_scelta` | viaggio, la vista scelta (`dove_sei`, `giorno` o `viaggio`) e quella da cui si viene | Se la mappa che si apre su chi guarda e sulla tappa dopo serve, o la si allarga subito (CR-02, regola 8 di [08](../prodotto/08-mappa.md)) |
 | `qui_vicino_cercato` | viaggio, da dove (`adesso` o `tappa`), la scelta (`tutto`, `caffe`, `ristoranti`, `bar`), quanti locali | Se «Qui vicino» serve, e da dove si apre (CR-03, regola 9 di [08](../prodotto/08-mappa.md)) |
+| `racconto_proposto` | viaggio | Quante volte «Sei vicino a…» compare in «Adesso» (CR-01, regola 18 di [09](../prodotto/09-durante-il-viaggio.md)): una volta per luogo |
+| `racconto_aperto` | viaggio, da dove (`adesso` o `tappa`), com'è andata (`sul_telefono`, `gia_scritto`, `scritto`, `tetto`, `senza_rete`, `non_riuscito`) | Se «Raccontamelo» si apre, quante schede si scrivono nuove (il costo del modello) e quante si rileggono |
+| `racconto_ascoltato` | viaggio | Se «Ascolta» serve |
+| `racconto_segnalato` | viaggio, il motivo (`fatto_sbagliato`, `altro_posto`, `altro`) | Quanto sbaglia il modello |
+| `racconto_viaggio_aperto` | viaggio, da dove (`chiusura`, `passaporto`, `notifica`, `riepilogo`), se è verificato, quante schermate | Se il viaggio raccontato (CR-08) si guarda, e da dove ci si arriva: alla chiusura da solo, o cercandolo |
+| `racconto_viaggio_visto` | viaggio, l'ultima schermata vista (`apertura`, `numeri`, `momenti`, `traguardi`, `finale`), quante foto | Fin dove lo si guarda: se si arriva alla cartolina |
+| `momenti_scelti` | viaggio, quante foto (mai quali) | Se le foto proposte vanno bene, o le si cambia |
+| `racconto_viaggio_condiviso` | viaggio, se con le foto, com'è andata (`condiviso` o `chiuso`) | Se il racconto esce dall'app: è l'unico modo in cui Trolley si fa vedere da chi non lo usa, oltre all'invito |
+| `permesso_foto` | come ha risposto (`tutte`, `alcune`, `negato`, `nonChiesto`) | Quanti danno le foto per i momenti, chiesto solo da «Aggiungi le tue foto» |
 | `orari_controllati` | viaggio, quanti posti chiesti, quante tappe trovano chiuso | Quanto costano gli orari delle tappe (CR-03, regola 10 di [08](../prodotto/08-mappa.md)): ogni posto è un Place Details Enterprise; e quanto spesso un programma finisce in un'ora chiusa |
 | `tappa_spostata_quando_aperta` | viaggio, perché era chiusa (`all_inizio`, `tutto_il_giorno`, `prima_della_fine`), dove (`stesso_giorno` o `altro_giorno`) | Se l'avviso sugli orari serve: quante tappe chiuse si spostano con una proposta |
 | `locale_vicino_scelto` | viaggio, da dove, che cosa (`portami` o `tappa`), che locale (`caffe`, `ristorante`, `bar`, `altro`) | Se un locale trovato diventa un posto dove si va o una tappa del viaggio |

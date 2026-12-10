@@ -37,5 +37,13 @@ import UserNotifications
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BussolaDelTelefono") {
       BussolaDelTelefono.register(with: registrar)
     }
+    // La voce, per «Ascolta» nei racconti dei luoghi.
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "VoceDelTelefono") {
+      VoceDelTelefono.register(with: registrar)
+    }
+    // Le foto, per i momenti del racconto del viaggio: non lasciano il telefono.
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FotoDelTelefono") {
+      FotoDelTelefono.register(with: registrar)
+    }
   }
 }

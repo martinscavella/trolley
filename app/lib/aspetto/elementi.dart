@@ -304,11 +304,16 @@ class RigaScheda extends StatelessWidget {
     this.sottotitolo,
     this.pericolo = false,
     this.suFoglio = false,
+    this.fondoSimbolo,
   });
 
   final IconData simbolo;
   final String titolo;
   final VoidCallback? onTap;
+
+  /// Il simbolo in un cerchio di questo colore: il giallo di
+  /// «Raccontamelo» (tela, 187).
+  final Color? fondoSimbolo;
 
   /// Dentro un foglio bianco: la riga grigia, l'icona cobalto in un quadrato
   /// bianco (tela, 152).
@@ -344,8 +349,12 @@ class RigaScheda extends StatelessWidget {
                 width: suFoglio ? 40 : 36,
                 height: suFoglio ? 40 : 36,
                 decoration: BoxDecoration(
-                  color: suFoglio ? Colori.bianco : Colori.foschia,
-                  borderRadius: BorderRadius.circular(suFoglio ? 12 : 11),
+                  color:
+                      fondoSimbolo ??
+                      (suFoglio ? Colori.bianco : Colori.foschia),
+                  borderRadius: BorderRadius.circular(
+                    fondoSimbolo != null ? 18 : (suFoglio ? 12 : 11),
+                  ),
                 ),
                 child: Icon(
                   simbolo,

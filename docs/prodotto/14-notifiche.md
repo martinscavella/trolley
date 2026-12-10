@@ -14,6 +14,7 @@ Ricordarsi di Trolley nei momenti giusti — che su un'app usata poche volte l'a
 | Poco prima della partenza | Cosa manca: documenti, cose da portare non spuntate | Sì |
 | Qualcuno aggiunge qualcosa al viaggio | Raggruppata, mai una per modifica | Sì |
 | C'è un conflitto da risolvere | Solo quando serve una scelta della persona | Sì |
+| Il giorno dopo la fine di un viaggio, se il racconto non è ancora stato visto | "Porto è finito: ecco il vostro racconto". **Una volta sola**, alle 10, dal telefono; toccata chiude il viaggio se serve e apre il racconto ([10](10-chiusura-e-ricordo.md), regola 10). Costruita il 4 dicembre 2026 | Sì |
 | Un anno dalla chiusura di un viaggio | "Un anno fa eri a Lisbona" | Sì |
 | Richiesta di collegamento ricevuta o accettata | — | Sì |
 | Messaggio ricevuto da una persona collegata | — | Sì |

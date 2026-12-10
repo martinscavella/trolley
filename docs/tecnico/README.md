@@ -38,3 +38,4 @@ Le decisioni architetturali che vale la pena motivare per iscritto vivono in `ad
 - [**ADR-013** — Le sezioni: una barra sola, una pila per sezione](adr/013-le-sezioni.md) ✅
 - [**ADR-014** — Google Maps Platform al posto di Geoapify](adr/014-google-maps-platform.md) ✅ *(CR-06: passi 1–5 costruiti, il 5 è il rinnovo delle coordinate)*
 - [**ADR-015** — I tragitti: il mezzo nella tappa, i tempi stimati da noi, Google quando si apre](adr/015-i-tragitti.md) *(CR-07: passo 1 costruito il 27 novembre 2026)*
+- [**ADR-016** — I racconti dei luoghi: Wikipedia, Claude Haiku 5.5, una scheda per tutti](adr/016-i-racconti-dei-luoghi.md) *(CR-01, costruita il 30 novembre 2026)*

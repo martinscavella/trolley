@@ -16,6 +16,7 @@ import '../servizi.dart';
 import 'adesso.dart';
 import 'giornata.dart';
 import 'prima_di_partire.dart';
+import 'racconto_viaggio.dart';
 import 'riepilogo.dart';
 import 'sezioni.dart';
 import 'viaggio.dart';
@@ -41,6 +42,11 @@ const _righe = [
     TipoNotifica.ideaCheScade,
     'Idee che scadono',
     'Una volta per idea, al massimo una al giorno',
+  ),
+  (
+    TipoNotifica.raccontoPronto,
+    'Il racconto del viaggio',
+    'Il giorno dopo la fine, se non l\'hai ancora visto',
   ),
   (TipoNotifica.unAnnoFa, 'Un anno fa', '«Un anno fa eri a Lisbona»'),
 ];
@@ -437,7 +443,7 @@ Future<void> proponiLeNotifiche(
 
 /// Dove porta una notifica toccata (14, regola 7): Prima di partire, la
 /// giornata con le tappe da segnare, «Adesso» per partire, l'idea, il
-/// riepilogo. Sopra l'elenco dei viaggi, come un invito.
+/// riepilogo, il racconto. Sopra l'elenco dei viaggi, come un invito.
 void apriDaNotifica(NavigatorState navigatore, DovePorta dove) {
   final id = dove.viaggioId;
   final giorno = dove.giornoId;
@@ -451,6 +457,15 @@ void apriDaNotifica(NavigatorState navigatore, DovePorta dove) {
     TipoNotifica.unAnnoFa => SchermataRiepilogo(viaggioId: id),
     _ => SchermataViaggio(viaggioId: id),
   };
+  // Il racconto si apre a tutto schermo, sopra tutto (CR-08).
+  if (dove.tipo == TipoNotifica.raccontoPronto) {
+    navigatore.push(
+      rottaAPienoSchermo<void>(
+        SchermataRaccontoViaggio(viaggioId: id, da: DaDoveRacconto.notifica),
+      ),
+    );
+    return;
+  }
   if (SchermataSezioni.aperta case final sezioni?) {
     sezioni.apriNeiViaggi(pagina);
     return;

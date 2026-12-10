@@ -26,6 +26,10 @@ const indirizzoMappe = '$supabaseUrl/functions/v1/mappe';
 /// `telefono` del server, che tiene le chiavi di Twilio e il tetto.
 const indirizzoTelefono = '$supabaseUrl/functions/v1/telefono';
 
+/// Dove si chiedono i racconti dei luoghi (CR-01, ADR-016): la funzione
+/// `racconti` del server, che parla con Wikipedia e con il modello.
+const indirizzoRacconti = '$supabaseUrl/functions/v1/racconti';
+
 /// Dove torna la persona dopo aver confermato l'email. Va tra gli URL di
 /// reindirizzamento consentiti in Supabase (Authentication → URL Configuration).
 const redirectAccesso = 'trolley://accesso';

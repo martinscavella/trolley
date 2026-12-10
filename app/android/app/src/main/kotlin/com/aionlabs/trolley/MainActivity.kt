@@ -10,5 +10,9 @@ class MainActivity : FlutterActivity() {
         flutterEngine.plugins.add(DocumentiDelTelefono())
         // La bussola, per il cono del puntino nella guida.
         flutterEngine.plugins.add(BussolaDelTelefono())
+        // La voce, per «Ascolta» nei racconti dei luoghi.
+        flutterEngine.plugins.add(VoceDelTelefono())
+        // Le foto, per i momenti del racconto del viaggio: non lasciano il telefono.
+        flutterEngine.plugins.add(FotoDelTelefono())
     }
 }

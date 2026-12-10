@@ -197,6 +197,51 @@ void main() {
     });
   });
 
+  group('il racconto, il giorno dopo la fine (CR-08)', () {
+    ViaggioPerLeNotifiche fatto({
+      StatoViaggio stato = StatoViaggio.inCorso,
+      bool visto = false,
+      bool importato = false,
+    }) => ViaggioPerLeNotifiche(
+      id: 'porto',
+      stato: stato,
+      citta: 'Porto',
+      inizio: DateTime.utc(2026, 10, 14),
+      fine: DateTime.utc(2026, 10, 16),
+      importato: importato,
+      raccontoVisto: visto,
+    );
+
+    test('alle 10 del giorno dopo; porta al racconto', () {
+      final [n] = notificheDa([fatto()], adesso: adesso);
+      expect(n.quando, DateTime(2026, 10, 17, 10));
+      expect(n.titolo, 'Porto è finito: ecco il racconto');
+      expect(n.testo, '3 giorni da rivedere, e da condividere.');
+      expect(n.dovePorta.tipo, TipoNotifica.raccontoPronto);
+    });
+
+    test('anche se il viaggio è già chiuso, ma solo quel giorno', () {
+      Iterable<Notifica> racconti(DateTime quando) => notificheDa([
+        fatto(stato: StatoViaggio.chiuso),
+      ], adesso: quando).where((n) => n.tipo == TipoNotifica.raccontoPronto);
+      expect(racconti(DateTime(2026, 10, 17, 8)), hasLength(1));
+      expect(racconti(DateTime(2026, 10, 18, 8)), isEmpty);
+    });
+
+    test('già visto, aggiunto a mano o spenta: niente', () {
+      expect(notificheDa([fatto(visto: true)], adesso: adesso), isEmpty);
+      expect(notificheDa([fatto(importato: true)], adesso: adesso), isEmpty);
+      expect(
+        notificheDa(
+          [fatto()],
+          adesso: adesso,
+          spente: {TipoNotifica.raccontoPronto},
+        ),
+        isEmpty,
+      );
+    });
+  });
+
   group('un anno fa', () {
     ViaggioPerLeNotifiche lisbona({bool importato = false}) =>
         ViaggioPerLeNotifiche(

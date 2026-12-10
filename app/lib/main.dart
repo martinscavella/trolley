@@ -19,6 +19,8 @@ import 'dati/pagine.dart';
 import 'dati/parte_pubblica.dart';
 import 'dati/posizione.dart';
 import 'dati/promemoria.dart';
+import 'dati/foto.dart';
+import 'dati/racconti.dart';
 import 'dati/rete.dart';
 import 'dati/telefono.dart';
 import 'invito/ingresso_da_invito.dart';
@@ -95,6 +97,12 @@ Future<void> main() async {
         notifiche: NotificheDelTelefono(),
         misurazione: misurazione,
         io: () => supabase.auth.currentUser?.id,
+      ),
+      foto: const FotoDelSistema(),
+      racconti: RaccontiDalServer(
+        indirizzo: indirizzoRacconti,
+        chiavePubblica: supabaseChiave,
+        accesso: () => supabase.auth.currentSession?.accessToken,
       ),
       child: const TrolleyApp(),
     ),

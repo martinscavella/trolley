@@ -6,6 +6,7 @@ import 'package:trolley/aspetto/elementi.dart';
 import 'package:trolley/dominio/calendario.dart';
 import 'package:trolley/schermate/giornata.dart';
 import 'package:trolley/schermate/passaporto.dart';
+import 'package:trolley/schermate/racconto_viaggio.dart';
 import 'package:trolley/schermate/riepilogo.dart';
 import 'package:trolley/schermate/traguardi.dart';
 import 'package:trolley/schermate/sezioni.dart';
@@ -15,7 +16,8 @@ import 'package:trolley/schermate/viaggio.dart';
 import '../aiuti.dart';
 
 /// La chiusura (fase 4.1; tela, 60–63, 93 e 94): da sola il giorno dopo la
-/// fine, o prima a mano; il riepilogo, verificato o no; i traguardi.
+/// fine, o prima a mano; il racconto (CR-08), e dopo il riepilogo,
+/// verificato o no; i traguardi.
 void main() {
   late Ambiente ambiente;
 
@@ -85,16 +87,29 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Alla chiusura si apre il racconto (CR-08); dalla sua ultima schermata,
+  /// il riepilogo.
+  Future<void> dalRaccontoAlRiepilogo(WidgetTester tester) async {
+    expect(find.byType(SchermataRaccontoViaggio), findsOneWidget);
+    expect(find.text('Porto, fatto.'), findsOneWidget);
+    await tester.tap(find.text('Il riepilogo, con i saldi'));
+    await aspetta(tester);
+    expect(find.byType(SchermataRaccontoViaggio), findsNothing);
+  }
+
   Finder pulsante(String etichetta) => find.descendant(
     of: find.byType(PulsanteGrande),
     matching: find.text(etichetta),
   );
 
   testWidgets('il giorno dopo la fine, aprendo l\'app il viaggio si chiude e '
-      'il riepilogo si apre: verificato, con i traguardi', (tester) async {
+      'il racconto si apre, poi il riepilogo: verificato, con i traguardi', (
+    tester,
+  ) async {
     await viaggio(tester);
     await ambiente.monta(tester, SchermataSezioni(onCodice: (_) {}));
     await aspetta(tester);
+    await dalRaccontoAlRiepilogo(tester);
 
     expect(ambiente.server.viaggi.single['stato'], 'chiuso');
     expect(find.text('VERIFICATO'), findsOneWidget);
@@ -112,8 +127,9 @@ void main() {
 
     // Dal riepilogo alla sezione Passaporto (tela, 60 e 123), dove il
     // viaggio c'è già.
-    await tester.scrollUntilVisible(pulsante('Guarda il passaporto'), 200);
-    await tester.tap(pulsante('Guarda il passaporto'));
+    await tester.scrollUntilVisible(find.text('Guarda il passaporto'), 200);
+    expect(pulsante('Rivedi il racconto'), findsOneWidget);
+    await tester.tap(find.text('Guarda il passaporto'));
     await aspetta(tester);
     expect(find.byType(SchermataRiepilogo), findsNothing);
     expect(find.byType(SchermataPassaporto), findsOneWidget);
@@ -135,7 +151,7 @@ void main() {
     ];
     expect(eventi.single['verificato'], isTrue);
 
-    // Il riepilogo si apre da solo una volta, e il viaggio non è più da
+    // Il racconto si apre da solo una volta, e il viaggio non è più da
     // chiudere.
     expect(
       await tester.runAsync(() => ambiente.archivio.riepilogoVisto('v')),
@@ -158,6 +174,7 @@ void main() {
     await viaggio(tester);
     await ambiente.monta(tester, SchermataViaggi(onCodice: (_) {}));
     await aspetta(tester);
+    await dalRaccontoAlRiepilogo(tester);
 
     expect(find.text('CONCLUSO'), findsOneWidget);
     expect(find.text('per la 2ª volta'), findsOneWidget);
@@ -169,6 +186,7 @@ void main() {
     await viaggio(tester, sulPosto: false);
     await ambiente.monta(tester, SchermataViaggi(onCodice: (_) {}));
     await aspetta(tester);
+    await dalRaccontoAlRiepilogo(tester);
 
     expect(find.text('CONCLUSO'), findsOneWidget);
     expect(find.text('VERIFICATO'), findsNothing);
@@ -178,8 +196,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('posto'), findsNothing);
-    await tester.scrollUntilVisible(pulsante('Guarda il passaporto'), 200);
-    expect(pulsante('Guarda il passaporto'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Guarda il passaporto'), 200);
+    expect(find.text('Guarda il passaporto'), findsOneWidget);
   });
 
   testWidgets('prima della fine chi è responsabile chiude a mano, dopo una '
@@ -197,6 +215,7 @@ void main() {
     expect(find.textContaining('le spese e i saldi restano'), findsOneWidget);
     await tester.tap(find.text('Chiudi').last);
     await aspetta(tester);
+    await dalRaccontoAlRiepilogo(tester);
 
     expect(ambiente.server.viaggi.single['stato'], 'chiuso');
     expect(find.text('CONCLUSO'), findsOneWidget);
@@ -218,6 +237,7 @@ void main() {
     await ambiente.monta(tester, const SchermataViaggio(viaggioId: 'v'));
     await aspetta(tester);
 
+    expect(find.text('Il racconto del viaggio'), findsOneWidget);
     expect(find.text('Il riepilogo del viaggio'), findsOneWidget);
     expect(find.text('2 giorni, 2 tappe fatte.'), findsOneWidget);
 

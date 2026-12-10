@@ -34,6 +34,10 @@ Uri indirizzoDi(PaginaDelSito pagina) =>
 abstract interface class PagineDelSito {
   /// Apre [pagina]. `false` se non si è aperta.
   Future<bool> apri(PaginaDelSito pagina);
+
+  /// Apre un'altra pagina, nello stesso browser: la voce di Wikipedia da cui
+  /// è scritto un racconto (CR-01). `false` se non si è aperta.
+  Future<bool> apriIndirizzo(Uri indirizzo);
 }
 
 /// Il browser dentro l'app: si legge e si torna a Trolley.
@@ -41,12 +45,12 @@ class PagineNelBrowser implements PagineDelSito {
   const PagineNelBrowser();
 
   @override
-  Future<bool> apri(PaginaDelSito pagina) async {
+  Future<bool> apri(PaginaDelSito pagina) => apriIndirizzo(indirizzoDi(pagina));
+
+  @override
+  Future<bool> apriIndirizzo(Uri indirizzo) async {
     try {
-      return await launchUrl(
-        indirizzoDi(pagina),
-        mode: LaunchMode.inAppBrowserView,
-      );
+      return await launchUrl(indirizzo, mode: LaunchMode.inAppBrowserView);
     } on Object {
       return false;
     }

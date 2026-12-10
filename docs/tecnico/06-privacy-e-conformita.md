@@ -16,6 +16,7 @@ Trolley tratta **documenti d'identità** e **dati che rivelano gli spostamenti d
 | Collegamenti e messaggi | Server | Li leggono solo le due persone, dalle funzioni del server; chi modera solo un messaggio segnalato, nella sua fotografia. Non restano sul telefono (5.4) |
 | Viaggi, tappe, spese, liste | Server | Rivelano dove una persona è stata e con chi |
 | **Documenti d'identità e biglietti** | **Solo telefono** | Non esiste un endpoint che li accetti |
+| **Foto del telefono, per i momenti del racconto** | **Solo telefono** | Con il permesso alle foto (chiesto solo da «Aggiungi le tue foto», CR-08) il telefono legge di ogni foto dei giorni del viaggio solo quando e dove è stata scattata, per proporre quelle vicino alle tappe, e ne mostra l'anteprima. Non le copia e non le manda: della scelta tiene solo gli identificativi del sistema, nelle impostazioni del telefono. L'immagine del racconto la condivide la persona, dal foglio del telefono, con dentro solo le foto che ha scelto |
 | **Posizione durante la navigazione** | **Solo telefono** | Mentre la guida è accesa, dopo «Portami», il Navigation SDK la manda a Google dal telefono, precisa e di continuo (ADR-014); mai a noi. Si chiede «mentre si usa l'app»: la guida continua a schermo spento finché è accesa (iOS lo mostra), altrimenti mai in sottofondo. Le condizioni della guida di Google si accettano alla prima guida (per la revisione, 32) |
 | Posizione per i mezzi e per «Qui vicino» | Passa dal server, non resta | Arrotondata a circa 100 m sul telefono e di nuovo nella funzione `mappe`, va a Google per un percorso coi mezzi pubblici (CR-07) o per i locali intorno (CR-03), e torna. Non si scrive nel database né nei registri: arriva nel corpo della richiesta |
 | **Posizione per la verifica** | **Solo telefono** | Il confronto con la meta lo fa il telefono, con l'elenco delle destinazioni che ha dentro (ADR-005): nessun fornitore la vede. Al server arriva solo il sì, con il momento (`partecipazione.sul_posto_il`), una volta per viaggio. Si guarda solo mentre il viaggio è in corso, e solo finché non si è trovato il sì |
@@ -77,7 +78,7 @@ La conclusione delle due bozze: con le misure decise il rischio residuo è medio
 
 ## Fornitori
 
-Ogni servizio esterno è un responsabile del trattamento e va nell'informativa: mappe e percorsi, invio SMS (Twilio Verify, dalla 5.1: riceve solo il numero, dal nostro server), tassi di cambio, e — se scelto — il servizio per il deep link differito.
+Ogni servizio esterno è un responsabile del trattamento e va nell'informativa: mappe e percorsi, invio SMS (Twilio Verify, dalla 5.1: riceve solo il numero, dal nostro server), tassi di cambio, i racconti dei luoghi (CR-01, [ADR-016](adr/016-i-racconti-dei-luoghi.md): Wikipedia riceve dal nostro server la posizione arrotondata a circa 100 m, Anthropic solo il testo di una voce di Wikipedia; nessuno dei due sa chi chiede), e — se scelto — il servizio per il deep link differito.
 
 Le mappe passano dal nostro server (U.2): il fornitore riceve le zone guardate, il testo cercato e i capi di un percorso, ma non l'indirizzo del telefono né chi chiede. Ricerche e percorsi viaggiano nel corpo delle richieste, fuori dai registri del server; le zone di mappa sono nell'indirizzo di ogni riquadro, e i registri delle funzioni di Supabase le tengono per il loro breve periodo.
 

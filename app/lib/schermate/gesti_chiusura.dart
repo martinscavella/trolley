@@ -17,9 +17,10 @@ import '../dominio/chiusura.dart';
 import '../dominio/tappe.dart';
 import '../servizi.dart';
 import 'con_la_rete.dart';
+import 'racconto_viaggio.dart';
 import 'riepilogo.dart';
 
-/// Chiude i propri viaggi finiti (10, regola 1), e apre il riepilogo di
+/// Chiude i propri viaggi finiti (10, regola 1), e apre il racconto di
 /// quelli finiti da poco, una volta su questo telefono. Lo fa l'elenco dei
 /// viaggi dopo aver riscaricato la copia. Senza rete non fa niente: riproverà.
 Future<void> chiudiViaggiFiniti(BuildContext context) async {
@@ -45,11 +46,11 @@ Future<void> chiudiViaggiFiniti(BuildContext context) async {
       daMostrare.add(v.id);
     }
   }
+  // Alla chiusura si apre il racconto, al posto del riepilogo: il riepilogo
+  // viene dopo l'ultima schermata (CR-08; 10, regola 10).
   for (final id in daMostrare) {
     if (!context.mounted) return;
-    await archivio.segnaRiepilogoVisto(id);
-    if (!context.mounted) return;
-    await apriAPienoSchermo<void>(context, SchermataRiepilogo(viaggioId: id));
+    await apriRaccontoViaggio(context, id, da: DaDoveRacconto.chiusura);
   }
 }
 
@@ -91,11 +92,11 @@ Future<void> chiudiAMano(BuildContext context, Viaggio viaggio) async {
       misurazione: servizi.misurazione,
       aMano: true,
     );
-    await servizi.archivio.segnaRiepilogoVisto(viaggio.id);
     if (context.mounted) {
-      await apriAPienoSchermo<void>(
+      await apriRaccontoViaggio(
         context,
-        SchermataRiepilogo(viaggioId: viaggio.id),
+        viaggio.id,
+        da: DaDoveRacconto.chiusura,
       );
     }
   } on ErroreTrolley catch (e) {

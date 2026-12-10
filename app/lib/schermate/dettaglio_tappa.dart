@@ -29,9 +29,11 @@ import '../dati/errori.dart';
 import '../dati/mappe.dart';
 import '../dati/lettura.dart';
 import '../dati/orari_delle_tappe.dart';
+import '../dati/racconti.dart';
 import '../dominio/apertura.dart';
 import '../dominio/mappa.dart';
 import '../dominio/orari.dart';
+import '../dominio/racconti.dart';
 import '../dominio/tappe.dart';
 import '../misurazione/misurazione.dart';
 import '../servizi.dart';
@@ -41,6 +43,7 @@ import 'gesti_mappa.dart';
 import 'gesti_tappa.dart';
 import 'luogo.dart';
 import 'qui_vicino.dart';
+import 'racconto.dart';
 import 'salta.dart';
 import 'tappa.dart';
 
@@ -544,6 +547,11 @@ class _DoveState extends State<_Dove> {
   String? _di;
   bool _chiede = false;
 
+  /// Il luogo da raccontare di questa tappa (CR-01; tela, 191), e il posto
+  /// per cui lo si è cercato.
+  LuogoDaRaccontare? _luogo;
+  Coordinate? _luogoPer;
+
   late Servizi _servizi;
   late ConsumoMappe _prima;
   bool _avviato = false;
@@ -580,6 +588,7 @@ class _DoveState extends State<_Dove> {
   /// La scheda si chiede solo quando «Info» si vede, e una volta: è la
   /// chiamata più cara di Google.
   Future<void> _chiedi() async {
+    unawaited(_cercaLuogo());
     final id = widget.tappa.placeId;
     if (!_info || id == null || id == _di || widget.tappa.posto == null) {
       return;
@@ -606,6 +615,36 @@ class _DoveState extends State<_Dove> {
       if (mounted) _di = null;
     } finally {
       if (mounted) setState(() => _chiede = false);
+    }
+  }
+
+  /// La voce di Wikipedia della tappa: quella ricordata sul telefono, o con
+  /// la rete la più somigliante entro 150 metri dal suo posto. Una volta per
+  /// posto, solo quando «Info» si vede.
+  Future<void> _cercaLuogo() async {
+    final tappa = widget.tappa;
+    final posto = tappa.posto;
+    if (!_info || posto == null || posto == _luogoPer) return;
+    if (!_servizi.racconti.disponibili) return;
+    _luogoPer = posto;
+    final sulTelefono = RaccontiSulTelefono(_servizi.db);
+    var luogo = await sulTelefono.luogoDellaTappa(tappa.id, posto);
+    if (luogo == null && _servizi.rete.disponibile) {
+      try {
+        luogo = luogoDellaTappa(
+          tappa.titolo,
+          posto,
+          await _servizi.racconti.vicini(posto),
+        );
+        if (luogo != null) {
+          await sulTelefono.ricordaLuogo(tappa.id, posto, luogo);
+        }
+      } on ErroreTrolley {
+        _luogoPer = null;
+      }
+    }
+    if (mounted && widget.tappa.posto == posto) {
+      setState(() => _luogo = luogo);
     }
   }
 
@@ -682,6 +721,22 @@ class _DoveState extends State<_Dove> {
             ),
           ],
         ),
+        // La storia del luogo (CR-01; tela, 191).
+        if (_info && _luogo != null) ...[
+          const SizedBox(height: 12),
+          RigaRaccontamelo(
+            titolo: 'Raccontamelo',
+            sottotitolo: 'La storia e tre curiosità: ${_luogo!.titolo}',
+            onTap: () => apri<void>(
+              context,
+              SchermataRacconto(
+                viaggioId: widget.viaggioId,
+                luogo: _luogo!,
+                da: DaDoveRacconto.tappa,
+              ),
+            ),
+          ),
+        ],
         if (_info && widget.onVicino != null) ...[
           const SizedBox(height: 12),
           ConLaRete(

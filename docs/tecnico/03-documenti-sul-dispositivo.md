@@ -19,6 +19,10 @@ Se la verifica dicesse il contrario su una delle due piattaforme, la cifratura v
 
 ---
 
+## Le foto del racconto (CR-08)
+
+Le foto del telefono per i momenti del racconto di un viaggio seguono la stessa regola: **non lasciano il telefono**. Non diventano documenti e non si copiano nel contenitore dell'app: il canale `trolley/foto` (PhotoKit su iOS, MediaStore su Android; `dati/foto.dart`) legge solo quando e dove sono state scattate e un'anteprima per mostrarle. Della scelta il telefono tiene solo gli identificativi del sistema, nelle impostazioni locali (`momenti:<viaggio>`), che si cancellano con il viaggio. L'immagine da condividere si disegna sul telefono e la manda la persona, dal foglio di condivisione del sistema.
+
 ## Le regole che vanno fatte rispettare dal codice
 
 1. **Nessun percorso di codice invia un documento.** Non c'è un endpoint che li accetti: la protezione più forte è che il posto dove metterli non esista.

@@ -40,6 +40,7 @@ import 'note.dart';
 import 'partecipanti.dart';
 import 'prima_di_partire.dart';
 import 'problemi_coda.dart';
+import 'racconto_viaggio.dart';
 import 'scelta_periodo.dart';
 import 'spese.dart';
 import 'tappa.dart';
@@ -139,6 +140,9 @@ class _SchermataViaggioState extends State<SchermataViaggio> {
                 _Testata(viaggio: viaggio, stato: stato).entra(context),
                 if (stato == StatoViaggio.chiuso) ...[
                   _CopiaDelViaggioFinito(viaggioId: viaggio.id),
+                  // Il racconto, poi il riepilogo (CR-08; tela, 192).
+                  IngressoRacconto(viaggio: viaggio)
+                      .entra(context, ritardo: Ritmo.passo),
                   IngressoRiepilogo(viaggio: viaggio)
                       .entra(context, ritardo: Ritmo.passo),
                 ],

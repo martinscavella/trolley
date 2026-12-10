@@ -941,6 +941,32 @@ class Archivio {
         ),
       );
 
+  static const _momenti = 'momenti:';
+
+  /// Le foto scelte per il racconto del viaggio (CR-08; 10, regola 11): solo
+  /// gli identificativi delle foto del telefono, su questo telefono. Né la
+  /// copia né il server le conoscono. `null`: non scelte, si propongono.
+  Future<List<String>?> momentiScelti(String viaggioId) async {
+    final riga = await (_db.select(
+      _db.impostazioni,
+    )..where((i) => i.chiave.equals('$_momenti$viaggioId'))).getSingleOrNull();
+    if (riga == null) return null;
+    try {
+      return [for (final x in jsonDecode(riga.valore) as List) x as String];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> scegliMomenti(String viaggioId, List<String> foto) => _db
+      .into(_db.impostazioni)
+      .insertOnConflictUpdate(
+        ImpostazioniCompanion.insert(
+          chiave: '$_momenti$viaggioId',
+          valore: jsonEncode(foto),
+        ),
+      );
+
   // ─── Il mappamondo ──────────────────────────────────────────────────────
 
   static const _scoperto = 'scoperto:';
@@ -1576,6 +1602,7 @@ class Archivio {
               '$_preparato$viaggioId',
               '$_sulPosto$viaggioId',
               '$_riepilogoVisto$viaggioId',
+              '$_momenti$viaggioId',
               '$_budgetPersonale$viaggioId',
             ]),
           ))
