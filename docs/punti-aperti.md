@@ -446,7 +446,13 @@ Per chi è in giro e non ha voglia di aprire l'app. Proposte di Claude: la giorn
 
 | Voce | Cosa la chiude | Quando |
 |---|---|---|
-| **Quali costruire** | Scelte dall'utente il 4 dicembre 2026: la giornata in tasca (con il posto che chiude e il tempo libero dentro), «Scendi fra 2 fermate» coi mezzi, «+ Spesa» nel Centro di Controllo. Disegnate sulla tela lo stesso giorno (203–210, nota n42): da rivedere, poi da costruire | Da rivedere sulla tela |
+| **Quali costruire** | Scelte dall'utente il 4 dicembre 2026: la giornata in tasca (con il posto che chiude e il tempo libero dentro), «Scendi fra 2 fermate» coi mezzi, «+ Spesa» nel Centro di Controllo. Disegnate sulla tela lo stesso giorno (203–210, nota n42). **Costruite l'11 dicembre 2026** ([ADR-017](tecnico/adr/017-fuori-dall-app.md)) | ✅ |
+| **Provarle sull'iPhone** | Se i tasti dello schermo bloccato segnano la tappa ad app chiusa, se la vista cambia da sola all'ora giusta, se il controllo «+ Spesa» apre l'app | Subito |
+| **Le fermate senza la posizione in sottofondo** | Coi mezzi le fermate si contano dalla posizione dell'ultima volta che l'app ha girato, poi dall'orario: in tasca possono sbagliare. Per contarle davvero serve la posizione in sottofondo, che ADR-014 non usa | Dopo la prova |
+| **Avviarla senza aprire l'app** | Il programma sviluppatori di Apple (push) | Con l'account a pagamento |
+| **Android** | Nulla: per ora non si mostra niente. La notifica fissa di Android è l'equivalente | Dopo la beta iOS |
+| **Coi mezzi il percorso non compare** | Visto dall'utente l'11 dicembre 2026 a Milano, cambiando mezzo durante la guida verso il Duomo: la funzione `mappe/mezzi` risponde 200 tre volte, ma la schermata non mostra il percorso. Da capire cosa si vede (un messaggio, l'attesa senza fine, la mappa senza linea) e cosa risponde Google | Rimandato dall'utente |
+| **Unbounded nella live activity** | Usa il carattere arrotondato del sistema: Unbounded va messa anche nell'estensione | Rifinitura |
 
 ### Le prossime, chieste dall'utente il 26 ottobre 2026
 

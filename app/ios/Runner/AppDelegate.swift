@@ -45,5 +45,9 @@ import UserNotifications
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FotoDelTelefono") {
       FotoDelTelefono.register(with: registrar)
     }
+    // La giornata in tasca, sullo schermo bloccato (tela, 203–210).
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FuoriDallApp") {
+      FuoriDallAppPlugin.register(with: registrar)
+    }
   }
 }

@@ -154,6 +154,11 @@ abstract final class Eventi {
   static const momentiScelti = 'momenti_scelti';
   static const raccontoViaggioCondiviso = 'racconto_viaggio_condiviso';
   static const permessoFoto = 'permesso_foto';
+
+  /// Fuori dall'app (tela, 203–210).
+  static const giornataInTascaAvviata = 'giornata_in_tasca_avviata';
+  static const giornataInTascaImpostata = 'giornata_in_tasca_impostata';
+  static const toccatoDaFuori = 'toccato_da_fuori';
 }
 
 class Misurazione {

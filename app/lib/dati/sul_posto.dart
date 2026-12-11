@@ -24,6 +24,10 @@ Future<bool> controllaSulPosto({
   required Posizione posizione,
   required Future<ElencoDestinazioni> Function() elenco,
   DateTime Function() orologio = DateTime.now,
+
+  /// Dove si era, se lo si sa già: un gesto dallo schermo bloccato
+  /// (in_tasca.dart). Senza, lo si chiede al telefono.
+  Coordinate? da,
 }) async {
   if (!siGuardaIlPosto(
     stato: viaggio.statoA(orologio()),
@@ -32,8 +36,13 @@ Future<bool> controllaSulPosto({
   )) {
     return false;
   }
-  if (await posizione.permesso() != PermessoPosizione.concesso) return false;
-  final qui = await posizione.qui();
+  final Coordinate? qui;
+  if (da != null) {
+    qui = da;
+  } else {
+    if (await posizione.permesso() != PermessoPosizione.concesso) return false;
+    qui = await posizione.qui();
+  }
   if (qui == null) return false;
   final ElencoDestinazioni destinazioni;
   try {

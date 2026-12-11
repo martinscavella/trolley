@@ -214,6 +214,7 @@ void main() {
       expect(jsonDecode(segnata.proprieta), {
         'viaggio_id': 'v',
         'durante_il_viaggio': true,
+        'da': 'app',
       });
     });
 

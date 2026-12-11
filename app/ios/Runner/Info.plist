@@ -51,6 +51,8 @@
 	<string>Per guidarti meglio a piedi verso una tappa: il telefono capisce se cammini o sei fermo, solo mentre ti guida.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Per scegliere dalle foto un biglietto o un documento, e per proporti le foto dei giorni di un viaggio nel suo racconto. Restano solo su questo telefono: Trolley non le copia e non le manda.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

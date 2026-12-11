@@ -16,6 +16,7 @@ import '../dati/guida.dart';
 import '../dati/lettura.dart';
 import '../dati/mappe_del_telefono.dart';
 import '../dati/mappe.dart';
+import '../dominio/in_tasca.dart';
 import '../dominio/mappa.dart';
 import '../dominio/mezzi_pubblici.dart';
 import '../dominio/tappe.dart';
@@ -188,12 +189,37 @@ class _SchermataNavigazioneState extends State<SchermataNavigazione> {
     unawaited(_avvia());
   }
 
+  /// Coi mezzi, su una linea, lo schermo bloccato dice dove scendere e fra
+  /// quante fermate (tela, 208–209); a piedi, o arrivati, torna la giornata.
+  void _inTasca() {
+    if (!mounted) return;
+    final percorso = _percorso;
+    final passo = percorso == null || _passo >= percorso.passi.length
+        ? null
+        : percorso.passi[_passo];
+    unawaited(
+      _servizi.fuori.mezzi(
+        _coiMezzi && passo is SullaLinea && !_arrivoMostrato
+            ? vistaCoiMezzi(
+                viaggioId: widget.viaggio.id,
+                tappaId: widget.tappa.id,
+                verso: widget.tappa.titolo,
+                linea: passo,
+                adesso: widget.orologio(),
+                qui: _qui,
+              )
+            : null,
+      ),
+    );
+  }
+
   @override
   void dispose() {
     for (final a in _ascolti) {
       unawaited(a.cancel());
     }
     unawaited(_servizi.guida.ferma());
+    unawaited(_servizi.fuori.mezzi(null));
     unawaited(
       registraConsumo(
         _servizi.misurazione,
@@ -642,6 +668,7 @@ class _SchermataNavigazioneState extends State<SchermataNavigazione> {
 
   @override
   Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _inTasca());
     final mq = MediaQuery.of(context);
     // Sotto la scheda resta una striscia per il logo di Google, in fondo a
     // destra come nelle altre mappe: lì non copre niente e non è coperto

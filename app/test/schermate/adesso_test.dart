@@ -6,8 +6,10 @@ import 'package:trolley/aspetto/elementi.dart';
 import 'package:trolley/aspetto/pagina.dart';
 import 'package:trolley/dati/acquisizione.dart';
 import 'package:trolley/dati/database.dart';
+import 'package:trolley/dati/in_tasca.dart';
 import 'package:trolley/dati/posizione.dart';
 import 'package:trolley/dominio/calendario.dart';
+import 'package:trolley/dominio/in_tasca.dart';
 import 'package:trolley/dominio/tappe.dart';
 import 'package:trolley/schermate/adesso.dart';
 import 'package:trolley/schermate/dettaglio_tappa.dart';
@@ -216,7 +218,11 @@ void main() {
     expect(find.text('Cena'), findsOneWidget);
     final marcata = (await eventi(tester))
         .singleWhere((e) => e.$1 == 'tappa_marcata');
-    expect(marcata.$2, {'viaggio_id': 'v', 'durante_il_viaggio': true});
+    expect(marcata.$2, {
+      'viaggio_id': 'v',
+      'durante_il_viaggio': true,
+      'da': 'app',
+    });
   });
 
   testWidgets('se il programma è indietro non si rimprovera niente: si dice '
@@ -495,6 +501,57 @@ void main() {
     await aspetta(tester);
     expect(find.text('Una spesa'), findsOneWidget);
     expect(ambiente.server.spese, isEmpty);
+  });
+
+  group('fuori dall\'app (tela, 203–210)', () {
+    testWidgets('«Adesso» mette in tasca quello che ha in cima, e quando '
+        'la tappa è segnata passa alla seguente', (tester) async {
+      await viaggio(tester, tappe: giornata);
+      await adesso(tester, alle(11, 5));
+
+      final v = ambiente.tasca.ultima!;
+      expect(v.tipo, TipoInTasca.ora);
+      expect(v.viaggioId, 'v');
+      expect(v.tappaId, 'lello');
+      expect(v.sopra, 'PORTO · TAPPA 2 DI 4');
+      expect(v.titolo, 'Livraria Lello');
+      expect(v.riga, 'fino alle 11:30');
+      expect(ambiente.tasca.luoghi.last, 'Porto');
+      // Dopo «Fatta», la prossima è la torre alle 12.
+      expect(v.dopo?.titolo, contains('Torre dos Clérigos'));
+
+      await tester.tap(find.text('Fatta'));
+      await aspetta(tester);
+      expect(ambiente.tasca.ultima?.titolo, contains('Torre dos Clérigos'));
+    });
+
+    testWidgets('spenta dal profilo non si mette in tasca niente', (
+      tester,
+    ) async {
+      await viaggio(tester, tappe: giornata);
+      await tester.runAsync(() => ambiente.fuori.accendi(false));
+      await adesso(tester, alle(11, 5));
+      expect(ambiente.tasca.ultima, isNull);
+    });
+
+    testWidgets('aperta da «+ Spesa» nel Centro di Controllo, apre il foglio '
+        'della spesa', (tester) async {
+      await viaggio(tester, tappe: giornata);
+      await ambiente.monta(
+        tester,
+        SchermataAdesso(
+          viaggioId: 'v',
+          orologio: () => alle(11, 5),
+          daFuori: (
+            azione: AzioneDaFuori.spesa,
+            viaggioId: null,
+            tappaId: null,
+          ),
+        ),
+      );
+      await aspetta(tester);
+      expect(find.text('Una spesa'), findsOneWidget);
+    });
   });
 
   testWidgets('«Oggi» mostra la giornata come percorso, e porta a quella '

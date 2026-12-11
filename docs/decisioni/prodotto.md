@@ -685,6 +685,10 @@ Provando la CR-04 sull'iPhone l'utente non voleva che aprendo una tappa uscisse 
 
 ## Ricordo e traguardi
 
+### Fuori dall'app (11 dicembre 2026)
+
+La giornata in tasca, i mezzi sullo schermo bloccato e «+ Spesa» nel Centro di Controllo, costruiti come disegnati (tela, 203–210; [09](../prodotto/09-durante-il-viaggio.md), regole 20 e 21). Tre scelte prese costruendo: la giornata è accesa di partenza e si spegne dal profilo («Sullo schermo bloccato»), perché è il modo di segnare le tappe senza aprire l'app, la leva della verifica; dove la tela diceva «ti resta 1 h 20» resta solo «chiude alle 18:00», perché il tempo che resta lo dà già il conto alla rovescia; le fermate coi mezzi sono una stima che si aggiorna da sola, perché la posizione in sottofondo non si usa ([ADR-017](../tecnico/adr/017-fuori-dall-app.md)).
+
 ### Badge e mappamondo digitale
 
 Sono una cartolina, non un motore. Servono a chiudere il viaggio con qualcosa in mano e a dare una forma alla storia di chi viaggia.

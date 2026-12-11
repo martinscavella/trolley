@@ -19,6 +19,8 @@ import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthClientOptions, SupabaseClient;
 import 'package:trolley/dati/voce.dart';
 import 'package:trolley/dati/foto.dart';
+import 'package:trolley/dati/in_tasca.dart';
+import 'package:trolley/dominio/in_tasca.dart';
 import 'package:trolley/dominio/racconto_viaggio.dart';
 import 'package:trolley/dati/racconti.dart';
 import 'package:trolley/aspetto/tema.dart';
@@ -2472,6 +2474,12 @@ class Ambiente {
     ricorda: archivio.ricordaCommunity,
   );
   late final verifica = VerificaFinta(server);
+  final tasca = TelefonoInTascaFinto();
+  late final fuori = FuoriDallApp(
+    db,
+    telefono: tasca,
+    misurazione: misurazione,
+  );
   final notifiche = NotificheFinte();
   late final promemoria = Promemoria(
     db,
@@ -2498,6 +2506,7 @@ class Ambiente {
     partePubblica: partePubblica,
     telefono: verifica,
     promemoria: promemoria,
+    fuori: fuori,
     racconti: racconti,
     voce: voce,
     foto: foto,
@@ -2790,6 +2799,53 @@ class RaccontiFinti implements Racconti {
 /// si ferma o non si chiama [finisci].
 /// Le foto del telefono, finte: il permesso si sceglie, e le anteprime sono
 /// un pixel. Conta che cosa si è chiesto.
+/// Il telefono della giornata in tasca, finto: tiene quello che si è
+/// mostrato, e i gesti fatti dallo schermo bloccato si mettono a mano.
+class TelefonoInTascaFinto implements TelefonoInTasca {
+  bool puo = true;
+  final mostrate = <VistaInTasca?>[];
+  final luoghi = <String?>[];
+  final gesti = <GestoDaFuori>[];
+  final _arrivati = StreamController<void>.broadcast();
+  final _tocchi = StreamController<ToccoDaFuori>.broadcast();
+
+  /// L'ultima vista mostrata; `null` se è chiusa o non c'è mai stata.
+  VistaInTasca? get ultima => mostrate.lastOrNull;
+
+  /// Un gesto fatto dallo schermo bloccato: il telefono lo dice all'app.
+  void gesto(GestoDaFuori g) {
+    gesti.add(g);
+    _arrivati.add(null);
+  }
+
+  /// Un pulsante fuori dall'app che la apre.
+  void tocca(ToccoDaFuori t) => _tocchi.add(t);
+
+  @override
+  Future<bool> disponibile() async => puo;
+
+  @override
+  Future<bool> mostra(VistaInTasca? vista, {String? luogo}) async {
+    final nuova = vista != null && ultima == null;
+    mostrate.add(vista);
+    luoghi.add(luogo);
+    return nuova;
+  }
+
+  @override
+  Future<List<GestoDaFuori>> prendiIGesti() async {
+    final presi = [...gesti];
+    gesti.clear();
+    return presi;
+  }
+
+  @override
+  Stream<void> get gestiArrivati => _arrivati.stream;
+
+  @override
+  Stream<ToccoDaFuori> get tocchi => _tocchi.stream;
+}
+
 class FotoFinte implements FotoDelTelefono {
   PermessoFoto stato = PermessoFoto.nonChiesto;
 

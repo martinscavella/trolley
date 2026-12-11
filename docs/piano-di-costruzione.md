@@ -134,7 +134,7 @@ Non erano nel piano: dopo il viaggio a Copenaghen, il 25 novembre 2026, l'utente
 | CR-03 | **Qui vicino e gli orari delle tappe** ([08](prodotto/08-mappa.md), 9–10). Il passo 1 («Qui vicino», tela 181–184) e il passo 2 (gli orari delle tappe, tela 185–186) il 29 novembre 2026 |
 | CR-01 | **La guida**: «Raccontamelo», una scheda scritta da un modello per luogo ([09](prodotto/09-durante-il-viaggio.md), 18). Costruita il 30 novembre 2026 ([ADR-016](tecnico/adr/016-i-racconti-dei-luoghi.md); tela, 187–191) |
 | CR-08 | **Il viaggio raccontato**, in stile Wrapped, con le foto del telefono e i traguardi animati ([10](prodotto/10-chiusura-e-ricordo.md), 10–14). Disegnata e costruita il 4 dicembre 2026 (tela, 192–202) |
-| LA | **Fuori dall'app**: la giornata in tasca e i mezzi sullo schermo bloccato e nella Dynamic Island, «+ Spesa» nel Centro di Controllo ([punti aperti](punti-aperti.md); tela, 203–210). Dopo la CR-08, per scelta dell'utente del 4 dicembre 2026 |
+| CR-13 | **Fuori dall'app** (Live Activities e Dynamic Island): la giornata in tasca e i mezzi sullo schermo bloccato e nella Dynamic Island, «+ Spesa» nel Centro di Controllo ([punti aperti](punti-aperti.md); tela, 203–210). Dopo la CR-08, per scelta dell'utente del 4 dicembre 2026. **Costruita l'11 dicembre 2026** ([ADR-017](tecnico/adr/017-fuori-dall-app.md)) |
 
 ---
 

@@ -286,6 +286,10 @@ class Coda {
     required String viaggioId,
     required StatoTappa stato,
     required bool duranteIlViaggio,
+
+    /// Quando è stata segnata, se non adesso: dallo schermo bloccato
+    /// (in_tasca.dart), quando l'app è arrivata dopo.
+    DateTime? il,
   }) => _metti(
     id: _nuovoId(),
     viaggioId: viaggioId,
@@ -294,7 +298,7 @@ class Coda {
       'tappa_id': tappaId,
       'stato': stato.codice,
       'marcata_il': stato.segnata
-          ? DateTime.now().toUtc().toIso8601String()
+          ? (il ?? DateTime.now()).toUtc().toIso8601String()
           : null,
       'marcata_durante_il_viaggio': stato.segnata && duranteIlViaggio,
     },

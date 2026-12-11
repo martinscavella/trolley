@@ -10,10 +10,17 @@ import 'aspetto/movimento.dart';
 import 'aspetto/piattaforma.dart';
 import 'aspetto/tema.dart';
 import 'dati/database.dart';
+import 'dati/destinazioni.dart';
 import 'dati/errori.dart';
+import 'dati/in_tasca.dart';
+import 'dati/lettura.dart';
+import 'dati/sul_posto.dart';
+import 'dominio/adesso.dart';
 import 'dominio/notifiche.dart';
+import 'dominio/stato_viaggio.dart';
 import 'misurazione/misurazione.dart';
 import 'schermate/accesso.dart';
+import 'schermate/adesso.dart';
 import 'schermate/benvenuto.dart';
 import 'schermate/notifiche.dart';
 import 'schermate/nuovo_profilo.dart';
@@ -34,13 +41,15 @@ class TrolleyApp extends StatefulWidget {
   State<TrolleyApp> createState() => _TrolleyAppState();
 }
 
-class _TrolleyAppState extends State<TrolleyApp> {
+class _TrolleyAppState extends State<TrolleyApp> with WidgetsBindingObserver {
   final _navigatore = GlobalKey<NavigatorState>();
 
   late Servizi _servizi;
   StreamSubscription<AuthState>? _accesso;
   StreamSubscription<String>? _codici;
   StreamSubscription<DovePorta>? _toccate;
+  StreamSubscription<void>? _gestiDaFuori;
+  StreamSubscription<ToccoDaFuori>? _daFuori;
   bool _avviato = false;
 
   _Fase _fase = _Fase.caricamento;
@@ -58,6 +67,9 @@ class _TrolleyAppState extends State<TrolleyApp> {
   /// entra.
   DovePorta? _notificaInAttesa;
 
+  /// Un pulsante fuori dall'app toccato prima che la persona fosse dentro.
+  ToccoDaFuori? _toccoInAttesa;
+
   static const _chiaveIngressoCompletato = 'primo_ingresso_completato';
 
   @override
@@ -73,6 +85,13 @@ class _TrolleyAppState extends State<TrolleyApp> {
       (codice) => _riceviInvito(codice, ViaInvito.link),
     );
     _toccate = _servizi.promemoria.toccate.listen(_apriNotifica);
+    // Fuori dall'app (tela, 203–210): i gesti dallo schermo bloccato vanno
+    // nella coda appena l'app gira, e i pulsanti la aprono al loro posto.
+    _gestiDaFuori = _servizi.fuori.telefono.gestiArrivati.listen(
+      (_) => unawaited(_svuotaDaFuori()),
+    );
+    _daFuori = _servizi.fuori.telefono.tocchi.listen(_apriDaFuori);
+    WidgetsBinding.instance.addObserver(this);
     // Non si aspetta il primo evento dell'accesso per uscire dal caricamento.
     unawaited(_valutaFase());
   }
@@ -82,6 +101,9 @@ class _TrolleyAppState extends State<TrolleyApp> {
     _accesso?.cancel();
     _codici?.cancel();
     _toccate?.cancel();
+    _gestiDaFuori?.cancel();
+    _daFuori?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
@@ -127,6 +149,76 @@ class _TrolleyAppState extends State<TrolleyApp> {
     // La copia la aggiorna l'elenco dei viaggi, che compare adesso.
     if (_invitoInAttesa != null) await _apriInvito();
     if (_notificaInAttesa case final dove?) _apriNotifica(dove);
+    unawaited(_svuotaDaFuori());
+    if (_toccoInAttesa case final tocco?) _apriDaFuori(tocco);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState stato) {
+    if (stato == AppLifecycleState.resumed && _fase == _Fase.pronto) {
+      unawaited(_svuotaDaFuori());
+    }
+  }
+
+  /// «Fatta» e «Salta» toccati sullo schermo bloccato: nella coda, all'ora in
+  /// cui sono stati fatti; e dove si era conta per essere sul posto.
+  Future<void> _svuotaDaFuori() async {
+    if (_fase != _Fase.pronto) return;
+    try {
+      final messi = await _servizi.fuori.svuota(
+        archivio: _servizi.archivio,
+        sulPosto: (viaggio, qui) => controllaSulPosto(
+          viaggio: viaggio,
+          archivio: _servizi.archivio,
+          posizione: _servizi.posizione,
+          elenco: ElencoDestinazioni.carica,
+          da: qui,
+        ),
+      );
+      if (messi > 0) unawaited(_servizi.archivio.coda.svuota());
+    } on Object {
+      // Restano nel telefono: si riprova alla prossima apertura.
+    }
+  }
+
+  /// Un pulsante fuori dall'app: «+ Spesa», «Portami», «Qui vicino», «Tutti
+  /// i passi» aprono «Adesso» del viaggio, che fa il resto.
+  Future<void> _apriDaFuori(ToccoDaFuori tocco) async {
+    final navigatore = _navigatore.currentState;
+    if (_fase != _Fase.pronto || navigatore == null) {
+      _toccoInAttesa = tocco;
+      return;
+    }
+    _toccoInAttesa = null;
+    unawaited(
+      _servizi.misurazione.registra(Eventi.toccatoDaFuori, {
+        'azione': tocco.azione.name,
+      }),
+    );
+    var viaggioId = tocco.viaggioId;
+    if (viaggioId == null) {
+      // «+ Spesa» dal Centro di Controllo: il viaggio in corso, o quello
+      // scelto oggi fra due; senza, l'elenco dei viaggi (tela, 210).
+      final oggi = DateTime.now();
+      final viaggi = await _servizi.archivio.osservaViaggiInElenco().first;
+      final inCorso = [
+        for (final v in viaggi)
+          if (v.viaggio.statoA(oggi) == StatoViaggio.inCorso) v.viaggio.id,
+      ];
+      viaggioId = viaggioDiAdesso(
+        inCorso: inCorso,
+        sceltoOggi: await _servizi.archivio.viaggioSceltoOggi(oggi),
+      );
+    }
+    final pagina = viaggioId == null
+        ? null
+        : SchermataAdesso(viaggioId: viaggioId, daFuori: tocco);
+    if (SchermataSezioni.aperta case final sezioni?) {
+      if (pagina != null) sezioni.apriNeiViaggi(pagina);
+      return;
+    }
+    navigatore.popUntil((r) => r.isFirst);
+    if (pagina != null) navigatore.push(rotta<void>(pagina));
   }
 
   /// Una notifica toccata porta al suo posto (14, regola 7).

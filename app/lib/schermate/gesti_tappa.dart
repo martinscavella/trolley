@@ -116,6 +116,7 @@ Future<void> segnaLaTappa(
     await servizi.misurazione.registra(Eventi.tappaMarcata, {
       'viaggio_id': viaggio.id,
       'durante_il_viaggio': durante,
+      'da': 'app',
     });
   }
 }

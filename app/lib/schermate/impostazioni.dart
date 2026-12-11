@@ -75,6 +75,10 @@ class SchermataImpostazioni extends StatefulWidget {
 class _SchermataImpostazioniState extends State<SchermataImpostazioni> {
   bool? _misurazioneAttiva;
 
+  /// La giornata in tasca (tela, 203–210): `null` finché non si sa, o se il
+  /// telefono non la sa mostrare (Android).
+  bool? _inTasca;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -82,7 +86,18 @@ class _SchermataImpostazioniState extends State<SchermataImpostazioni> {
       Servizi.of(context).misurazione.attiva.then((attiva) {
         if (mounted) setState(() => _misurazioneAttiva = attiva);
       });
+      final fuori = Servizi.of(context).fuori;
+      fuori.telefono.disponibile().then((puo) async {
+        if (!puo) return;
+        final accesa = await fuori.accesa();
+        if (mounted) setState(() => _inTasca = accesa);
+      });
     }
+  }
+
+  Future<void> _cambiaInTasca(bool accesa) async {
+    setState(() => _inTasca = accesa);
+    await Servizi.of(context).fuori.accendi(accesa);
   }
 
   Future<void> _cambiaMisurazione(bool attiva) async {
@@ -239,6 +254,36 @@ class _SchermataImpostazioniState extends State<SchermataImpostazioni> {
               titolo: 'Notifiche',
               onTap: () => apri<void>(context, const SchermataNotifiche()),
             ).entra(context, ritardo: Ritmo.passo * 4),
+            if (_inTasca != null) ...[
+              const SizedBox(height: 8),
+              Pannello(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 10,
+                ),
+                raggio: 18,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Sullo schermo bloccato',
+                        style: Testi.evidenza.copyWith(color: t.testo),
+                      ),
+                    ),
+                    AdaptiveSwitch(value: _inTasca!, onChanged: _cambiaInTasca),
+                  ],
+                ),
+              ).entra(context, ritardo: Ritmo.passo * 4),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
+                child: Text(
+                  'Durante il viaggio la tappa di adesso, quando partire e '
+                  'coi mezzi dove scendere, anche nella Dynamic Island. Parte '
+                  'quando apri «Adesso».',
+                  style: Testi.didascalia.copyWith(color: t.testoSecondario),
+                ),
+              ),
+            ],
             const SizedBox(height: 18),
             const EtichettaSezione('Privacy'),
             Pannello(

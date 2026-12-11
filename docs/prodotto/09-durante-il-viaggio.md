@@ -40,6 +40,8 @@ Chieste dall'utente il 25 novembre 2026 ([decisioni](../decisioni/prodotto.md#le
 17. **Se con il mezzo scelto non si arriva in tempo**, «Adesso» propone il mezzo più veloce che ci arriva (CR-07): «A piedi arrivi alle 15:20. In bici ci sei alle 15:00» e «Vai in bici», che scrive il mezzo nella tappa per tutti. Vuole la rete, come cambiare una tappa: senza si vede, spento, e lo dice. Non cambia niente da sola: il programma non si riorganizza mai da solo. Se non ci arriva nessun mezzo non si propone niente.
 18. **La guida** (CR-01): entro circa 150 m da una tappa o da un'attrazione nota, «Adesso» mostra «Sei vicino al Rosenborg · Raccontamelo». La scheda — la storia, tre curiosità, cosa guardare, con le fonti — la scrive un modello solo se la si tocca; si legge, o si ascolta con la voce del telefono. Ce n'è una per luogo, per tutti, con «Segnala un errore». Vuole la rete la prima volta; una scheda già aperta si rilegge senza. **Costruita il 30 novembre 2026** ([ADR-016](../tecnico/adr/016-i-racconti-dei-luoghi.md); tela, 187–191): i luoghi sono le voci di Wikipedia con le coordinate; la scheda la scrive Claude Haiku 5.5 dalla voce, una volta per tutti, con un tetto di 20 schede nuove al giorno a persona; in «Adesso» sopra «Qui vicino», e sotto «Info» di una tappa.
 19. **«Qui vicino»** sta in «Adesso», nel tempo libero fra una tappa e l'altra ([08](08-mappa.md), regola 9).
+20. **La giornata in tasca** (CR-13): durante un viaggio, sullo schermo bloccato e nella Dynamic Island, c'è quello che «Adesso» direbbe — il tempo libero fino a quando partire, «Parti fra 10 min» con «Portami», la tappa di adesso con «Fatta» e «Salta» (e «chiude alle 18:00» se si sa). «Fatta» e «Salta» si toccano senza aprire l'app: il gesto entra nella coda come dall'app e, se il telefono ha la posizione, conta per la verifica. Coi mezzi pubblici, durante la guida, mostra le fermate: «Scendi a Nørreport fra 3 fermate». Compare quando si apre «Adesso» (senza push l'app non la può accendere da sola), cambia da sola all'ora giusta e si spegne dal profilo. Solo iPhone. **Costruita l'11 dicembre 2026** ([ADR-017](../tecnico/adr/017-fuori-dall-app.md); tela, 203–209).
+21. **«+ Spesa» nel Centro di Controllo** (e sul tasto Azione): apre l'app sul foglio della spesa del viaggio in corso. **Costruito l'11 dicembre 2026** (tela, 210).
 
 ---
 
@@ -59,4 +61,4 @@ Chieste dall'utente il 25 novembre 2026 ([decisioni](../decisioni/prodotto.md#le
 
 - Riorganizzazione automatica del programma in base ai ritardi
 - Notifiche basate sulla posizione **senza** il permesso «sempre»: con quello, sono le quattro della regola 16
-- Widget o complicazioni fuori dall'app
+- I widget sulla schermata Home (il budget) e l'orologio

@@ -12,6 +12,7 @@ import 'package:trolley/aspetto/marchio.dart';
 import 'package:trolley/aspetto/movimento.dart';
 import 'package:trolley/dati/archivio.dart';
 import 'package:trolley/dati/database.dart';
+import 'package:trolley/dati/in_tasca.dart';
 import 'package:trolley/dati/documenti.dart';
 import 'package:trolley/dati/errori.dart';
 import 'package:trolley/dati/pagine.dart';
@@ -93,6 +94,11 @@ void main() {
           misurazione: Misurazione(db, supabase, versioneApp: 'prova'),
           io: () => supabase.auth.currentUser?.id,
           attesa: Duration.zero,
+        ),
+        fuori: FuoriDallApp(
+          db,
+          telefono: const TelefonoSenzaTasca(),
+          misurazione: Misurazione(db, supabase, versioneApp: 'prova'),
         ),
         child: const TrolleyApp(),
       ),

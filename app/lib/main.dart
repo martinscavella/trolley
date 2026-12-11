@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -20,6 +21,7 @@ import 'dati/parte_pubblica.dart';
 import 'dati/posizione.dart';
 import 'dati/promemoria.dart';
 import 'dati/foto.dart';
+import 'dati/in_tasca.dart';
 import 'dati/racconti.dart';
 import 'dati/rete.dart';
 import 'dati/telefono.dart';
@@ -97,6 +99,13 @@ Future<void> main() async {
         notifiche: NotificheDelTelefono(),
         misurazione: misurazione,
         io: () => supabase.auth.currentUser?.id,
+      ),
+      fuori: FuoriDallApp(
+        db,
+        telefono: Platform.isIOS
+            ? TelefonoConLaTasca()
+            : const TelefonoSenzaTasca(),
+        misurazione: misurazione,
       ),
       foto: const FotoDelSistema(),
       racconti: RaccontiDalServer(

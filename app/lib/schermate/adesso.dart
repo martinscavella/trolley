@@ -16,10 +16,13 @@ import '../aspetto/piattaforma.dart';
 import '../aspetto/tavolozza.dart';
 import '../aspetto/testi.dart';
 import '../dati/archivio.dart';
+import '../dati/in_tasca.dart';
 import '../dati/database.dart';
 import '../dati/lettura.dart';
 import '../dati/posizione.dart';
 import '../dominio/adesso.dart';
+import '../dominio/apertura.dart';
+import '../dominio/in_tasca.dart';
 import '../dominio/calendario.dart';
 import '../dominio/divisione.dart';
 import '../dominio/documenti.dart';
@@ -105,9 +108,14 @@ class SchermataAdesso extends StatefulWidget with ConLaBarra {
     super.key,
     required this.viaggioId,
     this.orologio = DateTime.now,
+    this.daFuori,
   });
 
   final String viaggioId;
+
+  /// Aperta da un pulsante fuori dall'app (tela, 203–210): appena ha la
+  /// giornata fa quello che chiedeva, una volta.
+  final ToccoDaFuori? daFuori;
 
   @override
   String? get viaggioInVista => viaggioId;
@@ -143,6 +151,9 @@ class _SchermataAdessoState extends State<SchermataAdesso>
 
   /// I luoghi già proposti in questa apertura: si contano una volta.
   final _proposti = <String>{};
+
+  /// Il pulsante di fuori è già stato seguito.
+  bool _daFuoriFatto = false;
 
   @override
   void didChangeDependencies() {
@@ -311,6 +322,11 @@ class _SchermataAdessoState extends State<SchermataAdesso>
         ? _Vista.adesso
         : _vista;
     final luogo = viaggio.destinazione?.nome ?? titoloViaggio(viaggio);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _mettiInTasca(viaggio, giornoOggi, tappe, adesso, luogo);
+      _seguiDaFuori(viaggio, giorni, tappe, giornoOggi);
+    });
 
     final Widget contenuto = switch (vista) {
       _Vista.adesso => _VistaAdesso(
@@ -397,6 +413,165 @@ class _SchermataAdessoState extends State<SchermataAdesso>
       ),
     );
   }
+}
+
+extension on _SchermataAdessoState {
+  /// La giornata in tasca (tela, 203–207): quello che c'è qui in cima, sullo
+  /// schermo bloccato. Si riscrive a ogni minuto e a ogni cambio; il
+  /// telefono la aggiorna solo se è cambiata.
+  void _mettiInTasca(
+    Viaggio viaggio,
+    Giorno? giorno,
+    List<Tappa> tappe,
+    DateTime adesso,
+    String luogo,
+  ) {
+    final servizi = Servizi.of(context);
+    if (giorno == null || viaggio.statoA(adesso) != StatoViaggio.inCorso) {
+      unawaited(servizi.fuori.giornata(null));
+      return;
+    }
+    final collocate = tappeDelGiorno(giorno, tappe);
+    final tragitti = tragittiDelGiorno([
+      for (final c in collocate)
+        (
+          id: c.tappa.id,
+          inizio: c.inizio,
+          fine: c.fine,
+          saltata: c.tappa.statoTappa == StatoTappa.saltata,
+          mezzo: c.tappa.mezzoTappa,
+          posto: c.tappa.posto,
+        ),
+    ]);
+    final oggi = soloData(adesso);
+    Duration? chiude(Collocata<Tappa> c) {
+      final placeId = c.tappa.placeId;
+      final orari = placeId == null
+          ? null
+          : servizi.archivio.orari.orariDi(placeId)?.orari;
+      if (orari == null || orari.sempre) return null;
+      return aperturaDelGiorno(orari, oggi)
+          .where((a) => a.apre <= c.inizio && c.inizio < a.chiude)
+          .firstOrNull
+          ?.chiude;
+    }
+
+    final qui = _qui;
+    final vista = giornataInTasca(
+      viaggioId: viaggio.id,
+      luogo: luogo,
+      oggi: oggi,
+      adesso: oraDelGiorno(adesso),
+      tappe: [
+        for (final c in collocate)
+          (
+            id: c.tappa.id,
+            titolo: c.tappa.titolo,
+            inizio: c.inizio,
+            durata: c.tappa.durata,
+            daFare: c.tappa.statoTappa == StatoTappa.daFare,
+            fatta: c.tappa.statoTappa == StatoTappa.completata,
+            mezzo: c.tappa.mezzoTappa,
+            metriDaPrima: tragitti
+                .where((x) => x.aId == c.tappa.id)
+                .firstOrNull
+                ?.metri,
+            metriDaQui: qui == null || c.tappa.posto == null
+                ? null
+                : distanzaInMetri(qui, c.tappa.posto!),
+            chiude: chiude(c),
+          ),
+      ],
+    );
+    unawaited(servizi.fuori.giornata(vista, luogo: luogo));
+  }
+
+  /// Aperta da un pulsante fuori dall'app: «+ Spesa» apre il foglio della
+  /// spesa (46), «Qui vicino» la ricerca, «Portami» e «Tutti i passi» la
+  /// guida alla tappa.
+  void _seguiDaFuori(
+    Viaggio viaggio,
+    List<Giorno> giorni,
+    List<Tappa> tappe,
+    Giorno? giorno,
+  ) {
+    final tocco = widget.daFuori;
+    if (tocco == null || _daFuoriFatto) return;
+    _daFuoriFatto = true;
+    switch (tocco.azione) {
+      case AzioneDaFuori.spesa:
+        unawaited(
+          apriFoglio<void>(context, FoglioSpesaVeloce(viaggio: viaggio)),
+        );
+      case AzioneDaFuori.vicino:
+        unawaited(
+          apriQuiVicinoDaAdesso(
+            context,
+            viaggio: viaggio,
+            giorni: giorni,
+            tappe: tappe,
+            giorno: giorno,
+            qui: _qui,
+            adesso: widget.orologio(),
+          ),
+        );
+      case AzioneDaFuori.portami || AzioneDaFuori.passi:
+        final tappa = tappe.where((t) => t.id == tocco.tappaId).firstOrNull;
+        if (tappa == null) return;
+        final delGiorno = giorno == null
+            ? const <Tappa>[]
+            : [for (final c in tappeDelGiorno(giorno, tappe)) c.tappa];
+        unawaited(
+          portamiAllaTappa(
+            context,
+            viaggio: viaggio,
+            tappa: tappa,
+            numero: delGiorno.indexOf(tappa) + 1,
+          ),
+        );
+    }
+  }
+}
+
+/// «Qui vicino» intorno a dove si è (CR-03; tela, 182). Se il telefono non
+/// lo sa ancora lo chiede una volta; senza, lo dice.
+Future<void> apriQuiVicinoDaAdesso(
+  BuildContext context, {
+  required Viaggio viaggio,
+  required List<Giorno> giorni,
+  required List<Tappa> tappe,
+  required Giorno? giorno,
+  required Coordinate? qui,
+  required DateTime adesso,
+}) async {
+  final posizione = Servizi.of(context).posizione;
+  var dove = qui;
+  if (dove == null &&
+      await posizione.permesso() == PermessoPosizione.concesso) {
+    dove = await posizione.qui();
+  }
+  if (!context.mounted) return;
+  if (dove == null) {
+    mostraMessaggio(
+      context,
+      'Senza la posizione non so che cosa c\'è intorno a te: aprilo da una '
+      'tappa, sotto «Info».',
+    );
+    return;
+  }
+  final alle = Duration(hours: adesso.hour, minutes: adesso.minute);
+  await apri<void>(
+    context,
+    SchermataQuiVicino(
+      viaggio: viaggio,
+      giorni: giorni,
+      tappe: tappe,
+      intorno: dove,
+      da: DaDoveVicini.adesso,
+      giornoId: giorno?.id,
+      ora: alPasso(alle + passoOrario),
+    ),
+  );
 }
 
 /// Il posto e il giorno, e il titolo; senza rete, «Sei offline» accanto.
@@ -576,39 +751,16 @@ class _VistaAdesso extends StatelessWidget {
       ? const []
       : [for (final c in tappeDelGiorno(g, tappe)) c.tappa];
 
-  /// «Qui vicino» intorno a dove si è (CR-03; tela, 182). Se il telefono
-  /// non lo sa ancora lo chiede una volta; senza, lo dice.
-  Future<void> _apriQuiVicino(BuildContext context) async {
-    final posizione = Servizi.of(context).posizione;
-    var dove = qui;
-    if (dove == null &&
-        await posizione.permesso() == PermessoPosizione.concesso) {
-      dove = await posizione.qui();
-    }
-    if (!context.mounted) return;
-    if (dove == null) {
-      mostraMessaggio(
-        context,
-        'Senza la posizione non so che cosa c\'è intorno a te: aprilo da una '
-        'tappa, sotto «Info».',
-      );
-      return;
-    }
-    final adesso = this.adesso;
-    final alle = Duration(hours: adesso.hour, minutes: adesso.minute);
-    await apri<void>(
-      context,
-      SchermataQuiVicino(
-        viaggio: viaggio,
-        giorni: giorni,
-        tappe: tappe,
-        intorno: dove,
-        da: DaDoveVicini.adesso,
-        giornoId: giorno?.id,
-        ora: alPasso(alle + passoOrario),
-      ),
-    );
-  }
+  /// «Qui vicino» intorno a dove si è (CR-03; tela, 182).
+  Future<void> _apriQuiVicino(BuildContext context) => apriQuiVicinoDaAdesso(
+    context,
+    viaggio: viaggio,
+    giorni: giorni,
+    tappe: tappe,
+    giorno: giorno,
+    qui: qui,
+    adesso: adesso,
+  );
 
   /// Una tappa che c'è apre il suo dettaglio (tela, 156); una nuova, il
   /// foglio.
