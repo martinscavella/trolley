@@ -438,7 +438,7 @@ Dall'elenco dell'utente, con la sua numerazione ([piano](piano-di-costruzione.md
 |---|---|---|
 | **L'ordine** | Lo sceglie l'utente. Proposta: CR-09 e CR-12 insieme (sono gli inviti, e la CR-09 è piccola), i due bug di Android, poi la CR-10, che è la più grande | Prossimo passo |
 | ~~**CR-12: monouso o per più persone**~~ | Trovato: togliere qualcuno ritirava tutti i link validi, e il viaggio di prova ne ha tolti e fatti rientrare. Scelto dall'utente l'11 dicembre 2026: per più persone, con il ritiro mirato. Costruita con la CR-09 | ✅ |
-| **Applicare la migrazione `20261211090000_inviti`** | L'utente la applica dall'editor SQL, poi `supabase/tests/partecipanti.sql` (provata in locale: 26 prove su 26) | Subito |
+| ~~**Applicare la migrazione `20261211090000_inviti`**~~ | Applicata dall'utente l'11 dicembre 2026, `partecipanti.sql` passata sul server; verificati in sola lettura la regola «lo ritira chi è responsabile», le colonne `invito_id` e `tolto_il` e le due funzioni nuove | Fatto |
 | **CR-10: la misurazione col consenso** | Cambia la risposta alla domanda 3 per l'avvocato ([per la revisione](legale/per-la-revisione.md)): non più accesa con l'opposizione, ma spenta finché la persona non dice sì. Le soglie di [discovery](discovery/03-ipotesi-da-validare.md) si calcolano solo su chi acconsente: da dire nelle ipotesi | Con la CR-10 |
 | **CR-10: quali interessi, quale tutorial** | Da disegnare sulla tela prima di costruire (regola 9): le domande sugli interessi (si legano ai gusti del profilo pubblico, 5.3?) e le schermate del tutorial | Con la CR-10 |
 | **BUG-01, BUG-02** | Visti dall'utente sull'APK Android: si correggono e si riprovano su un telefono Android, con un APK nuovo | Con un telefono Android |
