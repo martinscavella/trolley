@@ -1739,6 +1739,18 @@ class _Globo extends CustomPainter {
   /// e si alzano appena; sotto, tutto il paese respira. Il paese tenuto
   /// premuto si accende; quello da grattare ha i suoi puntini sotto la
   /// patina, e scoperto si gonfia.
+  /// Lo spessore dei puntini spenti, prima della scala.
+  static const _spessoreSpento = 1.1;
+
+  /// Di notte poca luce, al crepuscolo metà, di giorno tutta.
+  static const _luceDi = [0.15, 0.55, 1.0];
+
+  /// Il colore di un puntino spento, a profondità [z] e con la luce [luce]
+  /// (0 notte, 1 crepuscolo, 2 giorno).
+  static Color _coloreSpento(double z, int luce) => Colori.puntino.withValues(
+    alpha: 0.05 + 0.08 * z + (0.14 + 0.42 * z) * _luceDi[luce],
+  );
+
   void _disegnaPuntini(
     Canvas canvas,
     Puntini puntini,
@@ -1766,7 +1778,9 @@ class _Globo extends CustomPainter {
     final t = tempo;
     final respiro = t == null ? 1.0 : 1 + 0.05 * sin(2 * pi * t / 3.4);
     final gonfio = 1 + 0.6 * sin(pi * festa.clamp(0.0, 1.0));
-    final lato = 3.9 * k;
+    // Più fitti, più piccoli (CR-11): la griglia è 2,7 volte più stretta.
+    final lato = 1.45 * k;
+    final spento = _spessoreSpento * k;
     for (var i = 0; i < puntini.length; i++) {
       final (x, y, z) = o.punto(p, i);
       if (z < 0.02) continue;
@@ -1797,8 +1811,13 @@ class _Globo extends CustomPainter {
       }
       final Color base;
       if (tinta == 0) {
-        base = Colori.bianco.withValues(alpha: acceso);
-        misura *= 0.85;
+        // Il paese scelto senza colore parte dal puntino spento che era, e
+        // si schiarisce fino al bianco: non sparisce prima di accendersi.
+        final luce = sulSole < -0.1 ? 0 : (sulSole < 0.12 ? 1 : 2);
+        base = Color.lerp(_coloreSpento(z, luce), Colori.bianco, acceso)!;
+        misura *= lerpDouble(spento / lato, 0.85, acceso)!;
+        chiaro = lerpDouble(1, chiaro, acceso)!;
+        su *= acceso;
       } else {
         // Un poco schiariti, perché i blu scuri non spariscano nella notte.
         final bandiera = Color.lerp(Color(tinta), Colori.bianco, 0.14)!;
@@ -1828,18 +1847,14 @@ class _Globo extends CustomPainter {
     for (var f = 0; f < fasce; f++) {
       final z = (f + 0.5) / fasce;
       for (var l = 0; l < luci; l++) {
-        // Di notte poca luce, al crepuscolo metà, di giorno tutta.
-        const luceDi = [0.15, 0.55, 1.0];
         final lista = spenti[f * luci + l];
         if (lista.isEmpty) continue;
         canvas.drawRawPoints(
           PointMode.points,
           Float32List.fromList(lista),
           Paint()
-            ..color = Colori.puntino.withValues(
-              alpha: 0.05 + 0.08 * z + (0.14 + 0.42 * z) * luceDi[l],
-            )
-            ..strokeWidth = 2.9 * k
+            ..color = _coloreSpento(z, l)
+            ..strokeWidth = spento
             ..strokeCap = StrokeCap.round,
         );
       }

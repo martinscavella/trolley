@@ -12,7 +12,7 @@ void main() {
 
   test('circa un punto su quattro è terra, e ogni puntino ha il suo paese', () {
     final p = confini.puntini;
-    expect(p.length / 12000, closeTo(0.28, 0.03));
+    expect(p.length / 90000, closeTo(0.28, 0.03));
     expect(p.punti.length, p.length * 3);
     final paesi = {for (var i = 0; i < p.length; i++) p.paese(i)};
     expect(paesi, containsAll(['IT', 'JP', 'BR', 'RU', 'US', 'AU']));

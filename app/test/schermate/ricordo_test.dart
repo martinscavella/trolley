@@ -176,10 +176,8 @@ void main() {
 
     // I numeri grandi nella scheda della notte (tela, 144).
     expect(find.bySemanticsLabel('2 paesi e 3 città'), findsOne);
-    expect(
-      find.text('Giralo col dito · allargalo per entrarci'),
-      findsOneWidget,
-    );
+    // Nessuna frase che spiega come si usa (CR-11).
+    expect(find.textContaining('col dito'), findsNothing);
     expect(find.bySemanticsLabel('Mappamondo: 2 paesi visitati'), findsOne);
     final globo = tester.widget<Mappamondo>(find.byType(Mappamondo));
     expect(globo.grattati, {'PT', 'JP'});
@@ -302,7 +300,7 @@ void main() {
     await pizzica(tester, grande, allarga: false);
     await aspetta(tester);
     expect(find.byType(SchermataGlobo), findsNothing);
-    expect(find.text('Giralo col dito · allargalo per entrarci'), findsOne);
+    expect(find.bySemanticsLabel('Mappamondo: 2 paesi visitati'), findsOne);
   });
 
   testWidgets('con VoiceOver il globo si apre fra le sue azioni, e la croce '
@@ -327,7 +325,8 @@ void main() {
     expect(find.byType(SchermataGlobo), findsNothing);
   });
 
-  testWidgets('senza viaggi chiusi si dice come si riempiono', (tester) async {
+  testWidgets('senza viaggi chiusi il passaporto dice come si riempie; il '
+      'mappamondo è solo il globo', (tester) async {
     await ambiente.accedi(tester: tester);
     await ambiente.monta(tester, const SchermataPassaporto());
     await aspetta(tester);
@@ -335,7 +334,8 @@ void main() {
 
     await ambiente.monta(tester, const SchermataMappamondo());
     await aspetta(tester);
-    expect(find.textContaining('Si accende con i viaggi chiusi'), findsOne);
+    expect(find.textContaining('Si accende'), findsNothing);
+    expect(find.byType(Mappamondo), findsOneWidget);
     expect(find.text('PAESI · 0'), findsNothing);
   });
 
@@ -396,11 +396,7 @@ void main() {
       await ambiente.monta(tester, const SchermataMappamondo());
       await aspetta(tester);
 
-      expect(
-        find.textContaining('Un paese nuovo: grattalo col dito'),
-        findsOne,
-      );
-      expect(find.text('Giappone: grattalo col dito'), findsOneWidget);
+      expect(find.textContaining('grattalo'), findsNothing);
       expect(find.text('da grattare'), findsOneWidget);
       final globo = tester.widget<Mappamondo>(find.byType(Mappamondo));
       expect(globo.daGrattare, 'JP');
@@ -436,7 +432,7 @@ void main() {
       await tester.dragFrom(centro, const Offset(30, 0));
       await aspetta(tester);
       expect(await scoperti(tester), isEmpty);
-      expect(find.text('Giappone: grattalo col dito'), findsOneWidget);
+      expect(find.text('da grattare'), findsOneWidget);
     });
 
     testWidgets('«Scopri» fa lo stesso senza grattare', (tester) async {

@@ -157,27 +157,7 @@ class _SchermataGloboState extends State<SchermataGlobo> {
                     ),
                   ),
                 ),
-                if (scelto == null)
-                  Positioned(
-                    left: 24,
-                    right: 24,
-                    bottom: mq.padding.bottom + 28,
-                    child: IgnorePointer(
-                      child: Opacity(
-                        opacity: sopra,
-                        child: Text(
-                          'Giralo col dito, avvicinati con due dita o con un '
-                          'doppio tocco. Tieni premuto un paese per vederne i '
-                          'viaggi; stringi le dita per tornare.',
-                          textAlign: TextAlign.center,
-                          style: Testi.secondario.copyWith(
-                            color: Colori.bianco.withValues(alpha: 0.65),
-                          ),
-                        ),
-                      ),
-                    ),
-                  )
-                else
+                if (scelto != null)
                   Positioned(
                     left: 12,
                     right: 12,
@@ -286,9 +266,9 @@ class _SchedaPaese extends StatelessWidget {
     final visto = viaggi.isNotEmpty;
     final citta = {for (final (_, v) in viaggi) ?v.destinazioneCitta};
     final sotto = !visto
-        ? 'Non ancora: si accende con il primo viaggio chiuso qui.'
+        ? 'Non ancora'
         : daGrattare
-        ? 'Un paese nuovo: grattalo sul mappamondo.'
+        ? 'Un paese nuovo'
         : [
             if (numero > 0) 'Il tuo $numero° paese',
             quanti(viaggi.length, 'viaggio', 'viaggi'),

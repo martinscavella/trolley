@@ -689,6 +689,10 @@ Provando la CR-04 sull'iPhone l'utente non voleva che aprendo una tappa uscisse 
 
 La giornata in tasca, i mezzi sullo schermo bloccato e «+ Spesa» nel Centro di Controllo, costruiti come disegnati (tela, 203–210; [09](../prodotto/09-durante-il-viaggio.md), regole 20 e 21). Tre scelte prese costruendo: la giornata è accesa di partenza e si spegne dal profilo («Sullo schermo bloccato»), perché è il modo di segnare le tappe senza aprire l'app, la leva della verifica; dove la tela diceva «ti resta 1 h 20» resta solo «chiude alle 18:00», perché il tempo che resta lo dà già il conto alla rovescia; le fermate coi mezzi sono una stima che si aggiorna da sola, perché la posizione in sottofondo non si usa ([ADR-017](../tecnico/adr/017-fuori-dall-app.md)).
 
+### Il mappamondo più fitto e senza spiegazioni (CR-11, 11 dicembre 2026)
+
+L'utente: i puntini più fitti, perché si riconoscano le forme dei paesi, senza aggiungere contorni; e via le frasi che spiegano il mappamondo («Giralo col dito · allargalo per entrarci», «grattalo col dito», «Si accende con i viaggi chiusi…»), perché si capisce da solo. I puntini passano da circa 3500 a circa 25 000, più piccoli (provati prima 8000 e 14 000; «ancora più definiti», lo stesso giorno). Resta «il tuo 5° paese», che festeggia e non spiega; nella scheda di un paese restano «Non ancora» e «Un paese nuovo», senza il resto della frase. Le etichette per VoiceOver restano intere. Le richieste dopo Copenaghen sono numerate dall'utente: la live activity è la CR-13.
+
 ### Badge e mappamondo digitale
 
 Sono una cartolina, non un motore. Servono a chiudere il viaggio con qualcosa in mano e a dare una forma alla storia di chi viaggia.

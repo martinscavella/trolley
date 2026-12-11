@@ -70,7 +70,9 @@ class Confini {
 
   /// La terra a puntini, per il mappamondo (tela, 144): punti sparsi in modo
   /// uguale su tutta la sfera, tenuti quelli che cadono dentro un paese.
-  late final Puntini puntini = Puntini._di(this, quanti: 12000);
+  /// Fitti abbastanza perché le forme dei paesi si riconoscano senza
+  /// contorni (CR-11): circa 25 000 sulla terra.
+  late final Puntini puntini = Puntini._di(this, quanti: 90000);
 
   /// Tutti i contorni in gradi, con il paese di ciascuno.
   late final List<(String, _Contorno)> _inGradi = [

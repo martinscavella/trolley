@@ -135,6 +135,7 @@ Non erano nel piano: dopo il viaggio a Copenaghen, il 25 novembre 2026, l'utente
 | CR-01 | **La guida**: «Raccontamelo», una scheda scritta da un modello per luogo ([09](prodotto/09-durante-il-viaggio.md), 18). Costruita il 30 novembre 2026 ([ADR-016](tecnico/adr/016-i-racconti-dei-luoghi.md); tela, 187–191) |
 | CR-08 | **Il viaggio raccontato**, in stile Wrapped, con le foto del telefono e i traguardi animati ([10](prodotto/10-chiusura-e-ricordo.md), 10–14). Disegnata e costruita il 4 dicembre 2026 (tela, 192–202) |
 | CR-13 | **Fuori dall'app** (Live Activities e Dynamic Island): la giornata in tasca e i mezzi sullo schermo bloccato e nella Dynamic Island, «+ Spesa» nel Centro di Controllo ([punti aperti](punti-aperti.md); tela, 203–210). Dopo la CR-08, per scelta dell'utente del 4 dicembre 2026. **Costruita l'11 dicembre 2026** ([ADR-017](tecnico/adr/017-fuori-dall-app.md)) |
+| CR-11 | **Il mappamondo a puntini più fitti**, perché si riconoscano le forme dei paesi senza contorni, e senza le frasi che spiegano come si usa ([10](prodotto/10-chiusura-e-ricordo.md), 5; tela, 144–148). Chiesta e costruita l'11 dicembre 2026 |
 
 ---
 

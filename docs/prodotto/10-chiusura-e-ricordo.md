@@ -21,7 +21,7 @@ Far sì che un viaggio lasci qualcosa invece di svanire. È la fase su cui poggi
 2. **La chiusura mostra un riepilogo**: giorni, tappe fatte, spesa totale e propria, saldi rimasti, paesi e città nuovi.
 3. **Un viaggio chiuso è *verificato*** secondo la regola del [capitolo 02](02-il-viaggio.md): una tappa per ogni giorno, l'app aperta sul posto con la geolocalizzazione attiva, e tutte le tappe marcate come completate o saltate durante il viaggio.
 4. **Solo i viaggi verificati assegnano i traguardi pieni.** Gli altri si chiudono normalmente e riempiono il passaporto, ma non sbloccano niente.
-5. **Il mappamondo si gratta con qualunque viaggio chiuso**, verificato o no, importato compreso. È il ricordo, non il merito.
+5. **Il mappamondo si gratta con qualunque viaggio chiuso**, verificato o no, importato compreso. È il ricordo, non il merito. Non spiega come si usa: si gira, si allarga e si gratta col dito senza frasi che lo dicano (CR-11, 11 dicembre 2026).
 6. **I viaggi importati sono marcati visibilmente come tali**, ovunque compaiano. Un traguardo verificato e uno dichiarato non devono somigliarsi: è quel segno a proteggere il valore di entrambi.
 7. **Traguardi e mappamondo non sono mai limitati dal piano.** Un profilo di viaggiatore mutilato dal gratuito non sarebbe esponibile.
 8. **Niente si cancella da solo.** Un viaggio chiuso resta per sempre, in qualunque piano. Lo elimina solo chi ci è rimasto da solo, se lo vuole ([02](02-il-viaggio.md), regola 13).

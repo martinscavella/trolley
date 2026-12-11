@@ -241,21 +241,8 @@ class _SchermataMappamondoState extends State<SchermataMappamondo>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // I numeri stanno grandi sopra il globo (tela, 144).
-                if (paesi.isEmpty || ora != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                    child: Text(
-                      paesi.isEmpty
-                          ? 'Si accende con i viaggi chiusi, verificati o '
-                                'no, e con quelli fatti prima di Trolley che '
-                                'aggiungi al passaporto.'
-                          : 'Un paese nuovo: grattalo col dito.',
-                      style: Testi.secondario.copyWith(
-                        color: Colori.bianco.withValues(alpha: 0.7),
-                      ),
-                    ).entra(context),
-                  ),
+                // I numeri stanno grandi sopra il globo (tela, 144); niente
+                // frasi che spiegano (CR-11): il globo si capisce toccandolo.
                 Padding(
                   // Le chiavi tengono il globo e il suo portale dove sono
                   // quando sopra compare o sparisce una riga.
@@ -266,7 +253,7 @@ class _SchermataMappamondoState extends State<SchermataMappamondo>
                       0,
                       16,
                       0,
-                      ora != null || appena != null ? 60 : 16,
+                      appena != null ? 60 : 16,
                     ),
                     child: Stack(
                       clipBehavior: Clip.none,
@@ -340,16 +327,6 @@ class _SchermataMappamondoState extends State<SchermataMappamondo>
                                 ),
                               ),
                             ),
-                            if (paesi.isNotEmpty && ora == null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Text(
-                                  'Giralo col dito · allargalo per entrarci',
-                                  style: Testi.didascalia.copyWith(
-                                    color: Colori.bianco.withValues(alpha: 0.6),
-                                  ),
-                                ),
-                              ),
                           ],
                         ),
                         if (ora != null)
@@ -361,18 +338,16 @@ class _SchermataMappamondoState extends State<SchermataMappamondo>
                               onPressed: () => _scoperto(ora),
                             ),
                           ),
-                        if (appena != null || ora != null)
+                        if (appena != null)
                           Positioned(
                             bottom: -46,
                             child: _Capsula(
-                              key: ValueKey(appena ?? ora),
-                              testo: appena != null
-                                  ? '${nomeDelPaese(appena) ?? appena}: il '
-                                        'tuo ${paesiInOrdine(visite).indexOf(appena) + 1}° '
-                                        'paese'
-                                  : '${nomeDelPaese(ora!) ?? ora}: grattalo '
-                                        'col dito',
-                              fatto: appena != null,
+                              key: ValueKey(appena),
+                              testo:
+                                  '${nomeDelPaese(appena) ?? appena}: il '
+                                  'tuo ${paesiInOrdine(visite).indexOf(appena) + 1}° '
+                                  'paese',
+                              fatto: true,
                             ).sboccia(context),
                           ),
                       ],
