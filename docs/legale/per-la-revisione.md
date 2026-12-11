@@ -48,7 +48,7 @@ Il loro impianto di sicurezza (5.1) è già costruito, e resta spento finché la
 
 1. **Titolare del trattamento.** Chi è: persona fisica o società, con quale indirizzo, e quale contatto per la privacy. Nell'informativa c'è un segnaposto.
 2. **Basi giuridiche.** Abbiamo scritto: il contratto per l'account, i viaggi e la verifica; l'interesse legittimo per la misurazione, per il tetto delle mappe e per i registri tecnici. Vanno bene?
-3. **La misurazione è accesa di default, con la possibilità di spegnerla** dal profilo, senza perdere funzioni. Gli eventi si scrivono prima sul telefono e partono a lotti. Basta l'interesse legittimo con opposizione, o per l'art. 122 del Codice privacy (informazioni archiviate sul terminale) serve un consenso prima, cioè spenta finché la persona non la accende?
+3. **La misurazione è accesa di default, con la possibilità di spegnerla** dal profilo, senza perdere funzioni. Gli eventi si scrivono prima sul telefono e partono a lotti. Basta l'interesse legittimo con opposizione, o per l'art. 122 del Codice privacy (informazioni archiviate sul terminale) serve un consenso prima, cioè spenta finché la persona non la accende? *Cambiata dall'utente l'11 dicembre 2026 (CR-10): la misurazione sarà spenta di partenza, con un consenso esplicito che si rifiuta e si revoca.*
 4. **La verifica del viaggio.** La posizione resta sul telefono e al server arriva solo un sì con l'ora. Quel sì è un dato di localizzazione? Basta il permesso di posizione del sistema operativo, chiesto dopo una schermata che spiega a cosa serve, o serve un consenso a parte?
 
 ### Età e minori

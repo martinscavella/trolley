@@ -97,6 +97,8 @@ La capienza di un giorno è `finestra_fine − finestra_inizio`. **Non tiene con
 | `stato` | `invitato` · `attivo` · `uscito` · `rimosso` |
 | `verificato` | Se il viaggio chiuso è verificato **per questa persona**; vuoto finché non si è chiuso per lei. Lo calcola il telefono (`dominio/verifica.dart`) e lo scrive `segna_verifica`, una volta: il server rifiuta un sì senza `sul_posto_il` o deroga (fase 4.1) |
 | `sul_posto_il` | Quando il suo telefono l'ha trovato nella città o nel paese della meta, mentre il viaggio era in corso: una delle tre condizioni della verifica, **di ciascuno** (02, regola 9). Mai dove. La scrive solo `segna_sul_posto`, una volta (fase 3.4) |
+| `invito_id` | Il link con cui è entrata, l'ultima volta: togliere la persona ritira quello, e quelli che ha creato lei (CR-12, 11 dicembre 2026). Vuoto per chi ha creato il viaggio e per chi è entrato prima: per loro, togliere ritira tutti i link |
+| `tolto_il` | Quando è stata tolta. Rientra solo con un link creato dopo, da chi è responsabile adesso |
 
 **Invarianti**
 - Solo il creatore può portare un `attivo` a `rimosso`, e mai se stesso.

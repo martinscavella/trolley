@@ -137,6 +137,19 @@ Non erano nel piano: dopo il viaggio a Copenaghen, il 25 novembre 2026, l'utente
 | CR-13 | **Fuori dall'app** (Live Activities e Dynamic Island): la giornata in tasca e i mezzi sullo schermo bloccato e nella Dynamic Island, «+ Spesa» nel Centro di Controllo ([punti aperti](punti-aperti.md); tela, 203–210). Dopo la CR-08, per scelta dell'utente del 4 dicembre 2026. **Costruita l'11 dicembre 2026** ([ADR-017](tecnico/adr/017-fuori-dall-app.md)) |
 | CR-11 | **Il mappamondo a puntini più fitti**, perché si riconoscano le forme dei paesi senza contorni, e senza le frasi che spiegano come si usa ([10](prodotto/10-chiusura-e-ricordo.md), 5; tela, 144–148). Chiesta e costruita l'11 dicembre 2026 |
 
+
+### Le richieste dell'11 dicembre 2026
+
+L'utente ha dato il resto della sua numerazione: le CR-01–08 sono quelle di Copenaghen, la live activity è la CR-13 e il mappamondo la CR-11 (sopra). Restano da costruire, in un ordine ancora da decidere ([punti aperti](punti-aperti.md#le-richieste-dell11-dicembre-2026)):
+
+| | Cosa |
+|---|---|
+| CR-09 | **Solo il responsabile ritira i link d'invito** ([03](prodotto/03-partecipanti-e-inviti.md), regola 1). Prima poteva farlo qualunque partecipante. **Costruita l'11 dicembre 2026** (migrazione `inviti`) |
+| CR-10 | **La registrazione e il primo ingresso rifatti**: il consenso esplicito alla misurazione, spenta di partenza, che si rifiuta e si revoca; l'informativa e i consensi; gli interessi e le preferenze; un tutorial che dice a cosa serve l'app ([01](prodotto/01-account-e-profilo.md), [15](prodotto/15-misurazione.md)) |
+| CR-12 | **I link d'invito valgono per più persone**, e togliere qualcuno ritira solo il link con cui era entrato e quelli che aveva creato, non più tutti: era questo a farli sembrare monouso. Scelta dell'utente, **costruita l'11 dicembre 2026** (migrazione `inviti`; tela, 31) |
+| BUG-01 | **Android: la Community non c'è.** La barra la mostra solo se l'ultima risposta del server dice che la parte pubblica è accesa: da vedere sul telefono Android |
+| BUG-02 | **Android: sottolineature sbagliate sui titoli della barra** |
+
 ---
 
 ## Fase 6 — Monetizzazione

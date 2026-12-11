@@ -1,0 +1,222 @@
+/*
+  La grafica del sito, dalla tela di Claude Design (stile «Biglietti»),
+  con gli stessi colori di app/lib/aspetto/tavolozza.dart e gli stessi
+  caratteri dell'app: Unbounded per titoli e codici, DM Sans per il testo.
+  I caratteri sono serviti da qui (caratteri/, licenza OFL), mai da Google
+  Fonts: manderebbero a Google l'indirizzo di chi legge.
+*/
+
+@font-face {
+  font-family: "Unbounded";
+  src: url("/caratteri/unbounded.woff2") format("woff2");
+  font-weight: 600 800;
+  font-display: swap;
+}
+@font-face { font-family: "DM Sans"; src: url("/caratteri/dmsans-regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "DM Sans"; src: url("/caratteri/dmsans-medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "DM Sans"; src: url("/caratteri/dmsans-semibold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "DM Sans"; src: url("/caratteri/dmsans-bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+:root {
+  --nebbia: #EDEFF3;
+  --foschia: #F2F4F8;
+  --bianco: #FFFFFF;
+  --inchiostro: #15192B;
+  --ardesia: #4A5066;
+  --grafite: #5A6072;
+  --cenere: #DCE0E8;
+  --riga: #EEF0F4;
+  --cobalto: #2B4ACB;
+  --sole: #FFCF4A;
+  --senape: #5C4A00;
+  --pericolo: #B42318;
+  --titoli: "Unbounded", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --testo: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--nebbia);
+  color: var(--inchiostro);
+  font: 16px/1.5 var(--testo);
+}
+button { font-family: inherit; }
+[hidden] { display: none !important; }
+
+/* La fascia blu in alto, col sentiero tratteggiato come nell'accesso dell'app. */
+.fascia {
+  position: relative;
+  overflow: hidden;
+  background: var(--cobalto);
+  color: var(--bianco);
+  padding: 40px 24px 92px;
+}
+.fascia .sentiero { position: absolute; inset: auto 0 0 0; width: 100%; height: 96px; pointer-events: none; }
+.fascia .dentro { position: relative; max-width: 680px; margin: 0 auto; }
+.fascia .logo { display: inline-block; line-height: 0; }
+.fascia .logo svg { width: 132px; height: auto; display: block; }
+.fascia h1 {
+  margin: 28px 0 8px;
+  font: 700 30px/1.15 var(--titoli);
+  letter-spacing: -0.01em;
+}
+.fascia p { margin: 0; max-width: 520px; font-size: 17px; line-height: 1.45; color: rgba(255, 255, 255, 0.92); }
+
+main { max-width: 680px; margin: -40px auto 0; padding: 0 16px 64px; position: relative; }
+main.stretto { max-width: 440px; }
+
+/* La prima scheda sale sulla fascia, come nell'accesso. */
+.scheda {
+  background: var(--bianco);
+  border-radius: 24px;
+  padding: 24px 20px;
+  box-shadow: 0 16px 40px rgba(21, 25, 43, 0.12);
+  margin: 0 0 24px;
+}
+
+h2 { font: 600 18px/1.25 var(--titoli); margin: 40px 0 12px; }
+h3 { font-size: 16px; font-weight: 700; margin: 20px 0 6px; }
+p, li { color: var(--ardesia); }
+p { margin: 0 0 14px; }
+ul, ol { margin: 0 0 14px; padding-left: 20px; }
+li { margin: 0 0 8px; }
+strong { color: var(--inchiostro); }
+a { color: var(--cobalto); font-weight: 600; text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.sotto { color: var(--grafite); font-size: 15px; }
+.bozza {
+  background: var(--sole);
+  color: var(--senape);
+  border-radius: 16px;
+  padding: 12px 16px;
+  font-size: 15px;
+  margin: 0 0 24px;
+}
+.bozza strong { color: var(--senape); }
+
+.carta {
+  background: var(--bianco);
+  border-radius: 20px;
+  padding: 6px 20px;
+  margin: 0 0 16px;
+}
+.carta > div { padding: 12px 0; border-top: 1.5px solid var(--riga); }
+.carta > div:first-child { border-top: 0; }
+.carta p { margin: 0; color: var(--inchiostro); }
+
+.tabella { overflow-x: auto; margin: 0 0 16px; border-radius: 20px; background: var(--bianco); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; vertical-align: top; padding: 12px 14px; border-top: 1.5px solid var(--riga); }
+thead th { border-top: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--grafite); }
+td { color: var(--ardesia); }
+td:first-child { color: var(--inchiostro); font-weight: 600; }
+/* Sul telefono la tabella diventa una scheda per riga: quattro colonne
+   non ci stanno, e uno scorrimento di lato non si nota. */
+@media (max-width: 620px) {
+  .tabella { overflow: visible; background: none; }
+  table, tbody, tr, td { display: block; min-width: 0; }
+  thead { display: none; }
+  tr { background: var(--bianco); border-radius: 18px; padding: 6px 16px 10px; margin: 0 0 10px; }
+  td { border-top: 0; padding: 6px 0; }
+  td:first-child { padding-top: 10px; font-size: 16px; }
+  td[data-etichetta]::before {
+    content: attr(data-etichetta);
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--grafite);
+  }
+}
+.da-fare { background: var(--sole); color: var(--senape); border-radius: 6px; padding: 0 4px; font-weight: 600; }
+
+/* Cosa misuriamo */
+.evento { padding: 12px 0; border-top: 1.5px solid var(--riga); }
+.evento:first-child { border-top: 0; }
+.evento p { margin: 0; }
+.evento .cosa { color: var(--inchiostro); font-weight: 600; }
+.evento .con { font-size: 15px; color: var(--grafite); margin-top: 2px; }
+code {
+  font: 13px/1.4 ui-monospace, "SF Mono", Menlo, monospace;
+  background: var(--foschia);
+  border-radius: 6px;
+  padding: 1px 6px;
+  color: var(--ardesia);
+  white-space: nowrap;
+}
+.mai { background: var(--bianco); border-radius: 20px; padding: 16px 20px 6px; margin: 0 0 16px; }
+
+/* I pulsanti dell'app: pieno in inchiostro, l'altro col bordo. */
+.pulsante {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 56px;
+  border-radius: 18px;
+  border: 0;
+  font: 700 17px/1 var(--testo);
+  text-decoration: none;
+  cursor: pointer;
+}
+.pulsante:hover { text-decoration: none; }
+.pulsante.pieno { background: var(--inchiostro); color: var(--bianco); }
+.pulsante.bordo { background: var(--bianco); color: var(--inchiostro); border: 2px solid var(--cenere); margin-top: 10px; }
+
+/* Il biglietto: solo per i viaggi, come nell'app. */
+.biglietto {
+  position: relative;
+  border-radius: 24px;
+  background: var(--cobalto);
+  color: var(--bianco);
+  box-shadow: 0 16px 40px rgba(21, 25, 43, 0.16);
+  margin: 0 0 24px;
+}
+.biglietto .testa { padding: 20px 20px 18px; }
+.biglietto .etichetta { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; line-height: 14px; color: rgba(255, 255, 255, 0.85); }
+.biglietto .codice {
+  margin-top: 12px;
+  font: 800 clamp(30px, 10vw, 40px)/1 var(--titoli);
+  letter-spacing: 0.02em;
+  word-break: break-all;
+}
+.biglietto .strappo { position: relative; margin: 0 20px; border-top: 2px dashed rgba(255, 255, 255, 0.45); }
+.biglietto .matrice { padding: 18px 20px 20px; }
+.biglietto .matrice .pulsante.pieno { background: var(--bianco); color: var(--inchiostro); }
+.biglietto .matrice .pulsante.bordo { background: transparent; color: var(--bianco); border-color: rgba(255, 255, 255, 0.45); }
+.biglietto .foro {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  top: -13px;
+  background: var(--nebbia);
+}
+.biglietto .foro.sinistra { left: -32px; }
+.biglietto .foro.destra { right: -32px; }
+
+.passi { counter-reset: passo; list-style: none; padding: 0; margin: 0; }
+.passi li { counter-increment: passo; position: relative; padding-left: 40px; margin: 0 0 14px; }
+.passi li::before {
+  content: counter(passo);
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--sole);
+  color: var(--inchiostro);
+  font: 700 13px/26px var(--titoli);
+  text-align: center;
+}
+
+.errore { color: var(--pericolo); }
+
+footer { margin-top: 40px; font-size: 14px; color: var(--grafite); }
+footer a { font-weight: 600; }

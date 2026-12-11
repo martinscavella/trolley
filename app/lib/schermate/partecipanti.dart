@@ -205,8 +205,8 @@ class _SchermataPartecipantiState extends State<SchermataPartecipanti> {
               'quello che ha aggiunto resta con il suo nome.'
         else
           'Non vedrà più il viaggio; quello che ha aggiunto resta, con il '
-              'suo nome. I link d\'invito ancora validi si ritirano: chi deve '
-              'ancora entrare ne riceverà uno nuovo.',
+              'suo nome. Il link con cui era entrato smette di funzionare, e '
+              'anche quelli che aveva mandato lui; gli altri restano validi.',
         if (porta == 1)
           'Porta una cosa della lista del viaggio, che tornerà libera.'
         else if (porta > 1)
@@ -455,6 +455,8 @@ class _SchermataPartecipantiState extends State<SchermataPartecipanti> {
               _InvitiInSospeso(
                 viaggioId: viaggio.id,
                 inviti: inviti,
+                // Li ritira solo chi è responsabile (CR-09).
+                puoRitirare: responsabile,
                 onRitira: _inCorso ? null : () => _ritiraInviti(inviti.length),
               ),
             const SizedBox(height: 14),
@@ -643,16 +645,18 @@ class RigaPersona extends StatelessWidget {
 }
 
 /// I link d'invito ancora validi (tela, 30): quanti sono, chi ha creato
-/// l'ultimo, e il modo di ritirarli tutti.
+/// l'ultimo, e a chi è responsabile il modo di ritirarli tutti (CR-09).
 class _InvitiInSospeso extends StatelessWidget {
   const _InvitiInSospeso({
     required this.viaggioId,
     required this.inviti,
+    required this.puoRitirare,
     required this.onRitira,
   });
 
   final String viaggioId;
   final List<InvitoValido> inviti;
+  final bool puoRitirare;
   final VoidCallback? onRitira;
 
   @override
@@ -673,13 +677,15 @@ class _InvitiInSospeso extends StatelessWidget {
             : '$n link d\'invito ancora validi.',
         testo:
             'Chi ne ha uno entra, anche se gli è arrivato inoltrato. '
-            '${n == 1 ? 'L\'ha' : 'L\'ultimo l\'ha'} creato $chi, $quando.',
+            '${n == 1 ? 'L\'ha' : 'L\'ultimo l\'ha'} creato $chi, $quando.'
+            '${puoRitirare ? '' : ' Può ritirarl${n == 1 ? 'o' : 'i'} chi è responsabile del viaggio.'}',
         azioni: [
-          PulsantePiccolo(
-            etichetta: n == 1 ? 'Ritira il link' : 'Ritira i link',
-            pericolo: true,
-            onPressed: onRitira,
-          ),
+          if (puoRitirare)
+            PulsantePiccolo(
+              etichetta: n == 1 ? 'Ritira il link' : 'Ritira i link',
+              pericolo: true,
+              onPressed: onRitira,
+            ),
         ],
       );
     },

@@ -518,14 +518,18 @@ class ServerFinto {
         if (invito == null) return _errore('TR404', 'invito non valido');
         final viaggio = invito['viaggio_id']! as String;
         final mia = _partecipazione(viaggio, idDiProva);
+        // La partecipazione ricorda il link con cui si entra (CR-12).
         if (mia == null) {
           partecipazioni.add(
-            rigaPartecipazione(viaggio, ruolo: 'partecipante'),
+            rigaPartecipazione(viaggio, ruolo: 'partecipante')
+              ..['invito_id'] = invito['id'],
           );
         } else if (mia['stato'] == 'rimosso') {
           return _errore('TR403', 'rimosso dal viaggio');
         } else {
-          mia['stato'] = 'attivo';
+          mia
+            ..['stato'] = 'attivo'
+            ..['invito_id'] = invito['id'];
         }
         return risposta(viaggio);
       case 'GET /rest/v1/traguardo':
@@ -668,8 +672,16 @@ class ServerFinto {
         }
         if (chiave.endsWith('rimuovi_partecipante')) {
           altra['stato'] = 'rimosso';
+          // Si ritirano il suo link e quelli che ha creato (CR-12); se non si
+          // sa con quale è entrato, tutti.
+          final suo = altra['invito_id'];
           for (final i in inviti) {
-            if (i['viaggio_id'] == viaggio) i['eliminato_il'] ??= _istante;
+            if (i['viaggio_id'] == viaggio &&
+                (suo == null ||
+                    i['id'] == suo ||
+                    i['creato_da'] == altra['utente_id'])) {
+              i['eliminato_il'] ??= _istante;
+            }
           }
           return risposta({
             ..._righe(viaggio),
@@ -1089,6 +1101,7 @@ class ServerFinto {
       case 'POST /rest/v1/invito':
         final token = 'ABCD${2345 + inviti.length}';
         inviti.add({
+          'id': _corpo(r)['id'],
           'token': token,
           'viaggio_id': _corpo(r)['viaggio_id'],
           'creato_da': idDiProva,

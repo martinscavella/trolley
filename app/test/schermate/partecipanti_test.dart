@@ -109,6 +109,11 @@ void main() {
     await tester.tap(find.text('Togli Marco dal viaggio'));
     await aspetta(tester);
     expect(find.text('Togliere Marco dal viaggio?'), findsOneWidget);
+    // Si ritira solo il suo link (CR-12), e la conferma lo dice.
+    expect(
+      find.textContaining('Il link con cui era entrato smette di funzionare'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Togli').last);
     await aspetta(tester);
 
@@ -257,6 +262,23 @@ void main() {
       find.textContaining('ancora valido', findRichText: true),
       findsNothing,
     );
+  });
+
+  testWidgets('chi non è responsabile vede i link validi, ma non li ritira '
+      '(CR-09)', (tester) async {
+    await viaggio(tester, invitato: true);
+    await tester.runAsync(() => ambiente.archivio.creaInvito('v'));
+    await ambiente.monta(tester, const SchermataPartecipanti(viaggioId: 'v'));
+    await aspetta(tester);
+
+    expect(
+      find.textContaining(
+        'Può ritirarlo chi è responsabile del viaggio.',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Ritira il link'), findsNothing);
   });
 
   testWidgets('chi entra da un invito trova il benvenuto con tre cose sue da '

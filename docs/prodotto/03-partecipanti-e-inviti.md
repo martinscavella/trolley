@@ -16,7 +16,7 @@ Portare gli altri dentro il viaggio e dare a ciascuno la possibilità di contrib
 
 ## Regole di comportamento
 
-1. **Si invita con un link**, condiviso con i mezzi normali del telefono: messaggi, chat, email.
+1. **Si invita con un link**, condiviso con i mezzi normali del telefono: messaggi, chat, email. **Lo stesso link fa entrare più persone**: si può mandare a tutto il gruppo (CR-12). Lo crea chiunque partecipi; **lo ritira solo chi è responsabile** (CR-09), e gli altri vedono che c'è.
 2. **Il link apre l'app se è installata.** Se non lo è, porta alla pagina sullo store, e **dopo l'installazione l'app apre quel viaggio**.
 3. **L'invitato non vede il viaggio prima di installare.** Decide sulla fiducia in chi lo invita, non su un'anteprima.
 4. **Chi entra da un invito è subito un partecipante a pieno titolo.** Nessun periodo di prova, nessun ruolo ridotto.
@@ -35,7 +35,7 @@ Portare gli altri dentro il viaggio e dare a ciascuno la possibilità di contrib
 |---|---|
 | Il link viene inoltrato a qualcuno che non era invitato | Entra. È un link, non una credenziale — chi invita lo sa, e può rimuovere |
 | Chi ha creato il viaggio esce | Prima deve passare il ruolo a un altro partecipante. Un viaggio senza creatore non può esistere, perché non ci sarebbe più nessuno legittimato a rimuovere. Se è da solo, non esce |
-| Chi è stato rimosso vuole rientrare | Rientra solo con un link nuovo del creatore. Rimuovere qualcuno ritira i link ancora validi: quello con cui era entrato potrebbe essere passato di mano |
+| Chi è stato rimosso vuole rientrare | Rientra solo con un link del creatore creato dopo che è stato tolto. Togliere qualcuno ritira il link con cui era entrato, che potrebbe essere passato di mano, e quelli che aveva creato lui; **gli altri link restano validi** (CR-12, 11 dicembre 2026: prima si ritiravano tutti, e a chi provava sembrava che un link valesse una volta sola) |
 | Chi esce ha documenti di quel viaggio sul telefono | Si cancellano, dopo che l'uscita è riuscita; la conferma lo dice prima |
 | Chi viene rimosso, o esce da un altro telefono | Il viaggio non sparisce in silenzio: l'elenco dei viaggi lo dice, con le cose fatte senza rete che non arriveranno e i propri documenti rimasti sul telefono, da guardare o eliminare |
 | L'invitato installa ma non apre il viaggio giusto | È il guasto più grave dell'app e non dà nessun errore. Va sorvegliato con una misura apposta: quota di installazioni da invito che arrivano sul viaggio corretto |

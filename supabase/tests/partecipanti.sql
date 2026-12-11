@@ -17,6 +17,9 @@ declare
   t1 text;
   t2 text;
   t3 text;
+  tb text;
+  t_prima text;
+  t_sara text;
   righe jsonb;
   n int;
   testo text;
@@ -76,6 +79,27 @@ begin
   if not fallita then raise exception 'FALLITA: si aggiunge qualcuno senza invito'; end if;
   log := log || E'\nok  chi partecipa non toglie, non passa il ruolo, non scrive la partecipazione';
 
+  -- ── I link d'invito: li crea chiunque, li ritira chi è responsabile (CR-09)
+  -- B e C sono entrati con lo stesso link: vale per più persone (CR-12).
+  select count(*) into n from public.partecipazione
+   where viaggio_id = v and utente_id in (b, c) and stato = 'attivo';
+  if n <> 2 then raise exception 'FALLITA: lo stesso link non fa entrare due persone'; end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  insert into public.invito (viaggio_id) values (v) returning token into tb;
+  update public.invito set eliminato_il = now() where viaggio_id = v and eliminato_il is null;
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  select count(*) into n from public.invito where viaggio_id = v and eliminato_il is null;
+  if n <> 2 then raise exception 'FALLITA: chi partecipa ritira i link d''invito'; end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  update public.invito set eliminato_il = now() where token = tb;
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  select count(*) into n from public.invito where token = tb and eliminato_il is null;
+  if n <> 1 then raise exception 'FALLITA: chi partecipa ritira anche il link che ha creato lui'; end if;
+  update public.invito set eliminato_il = now() where token = tb;
+  select count(*) into n from public.invito where viaggio_id = v and eliminato_il is null;
+  if n <> 1 then raise exception 'FALLITA: chi è responsabile non ritira un link'; end if;
+  log := log || E'\nok  un link fa entrare più persone; lo crea chiunque, lo ritira solo chi è responsabile';
+
   -- ── Il creatore non esce senza passare il ruolo, e non toglie se stesso ──
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   fallita := false;
@@ -94,19 +118,31 @@ begin
   log := log || E'\nok  il creatore non esce senza passare il ruolo, e non toglie se stesso';
 
   -- ── Il creatore toglie C ────────────────────────────────────────────────
+  -- Prima ci sono altri due link: uno di A, e uno creato da C.
+  insert into public.invito (viaggio_id) values (v) returning token into t_prima;
+  perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+  insert into public.invito (viaggio_id) values (v) returning token into t_sara;
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   righe := public.rimuovi_partecipante(v, c);
   select count(*) into n from jsonb_array_elements(righe->'partecipazioni') p
    where p->>'utente_id' = c::text and p->>'stato' = 'rimosso';
   if n <> 1 then raise exception 'FALLITA: togliere non restituisce la partecipazione cambiata'; end if;
+  -- Si ritirano il link con cui era entrata e quello che aveva creato lei;
+  -- l'altro resta valido (CR-12).
+  select count(*) into n from public.invito
+   where token in (t1, t_sara) and eliminato_il is null;
+  if n <> 0 then raise exception 'FALLITA: togliere qualcuno lascia validi il suo link e quelli che ha creato'; end if;
   select count(*) into n from public.invito where viaggio_id = v and eliminato_il is null;
-  if n <> 0 then raise exception 'FALLITA: togliere qualcuno lascia validi i link di prima'; end if;
+  if n <> 1 or not exists (select 1 from public.invito where token = t_prima and eliminato_il is null) then
+    raise exception 'FALLITA: togliere qualcuno ritira anche i link degli altri';
+  end if;
 
   -- I suoi contributi restano, con il suo nome.
   select count(*) into n from public.nota where viaggio_id = v and creato_da = c;
   if n <> 1 then raise exception 'FALLITA: i contributi di chi è tolto spariscono'; end if;
   select nome into testo from public.utente where id = c;
   if testo is distinct from 'Sara' then raise exception 'FALLITA: non si vede più il nome di chi è stato tolto'; end if;
-  log := log || E'\nok  il creatore toglie: i link di prima si ritirano, i contributi restano col nome';
+  log := log || E'\nok  il creatore toglie: si ritirano solo il suo link e quelli che ha creato, i contributi restano col nome';
 
   perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
   select count(*) into n from public.viaggio where id = v;
@@ -127,6 +163,13 @@ begin
   exception when sqlstate 'TR404' then fallita := true;
   end;
   if not fallita then raise exception 'FALLITA: chi è stato tolto rientra con il link di prima'; end if;
+  -- Nemmeno con un link ancora valido, se è stato creato prima che fosse tolta.
+  fallita := false;
+  begin
+    perform public.accetta_invito(t_prima);
+  exception when sqlstate 'TR403' then fallita := true;
+  end;
+  if not fallita then raise exception 'FALLITA: chi è stato tolto rientra con un link creato prima'; end if;
   log := log || E'\nok  chi è stato tolto non vede, non scrive, sa di esserlo, non rientra col link di prima';
 
   -- Un link di chi partecipa non basta; uno di chi è responsabile sì.
@@ -142,6 +185,12 @@ begin
 
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   insert into public.invito (viaggio_id) values (v) returning token into t3;
+  -- Qui tutto succede nello stesso istante: l'uscita di C si sposta indietro
+  -- di un minuto, com'è davvero un link creato dopo.
+  perform set_config('role', 'postgres', true);
+  update public.partecipazione set tolto_il = tolto_il - interval '1 minute'
+   where viaggio_id = v and utente_id = c;
+  perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
   perform public.accetta_invito(t3);
   select count(*) into n from public.viaggio where id = v;
