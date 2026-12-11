@@ -441,7 +441,8 @@ Dall'elenco dell'utente, con la sua numerazione ([piano](piano-di-costruzione.md
 | ~~**Applicare la migrazione `20261211090000_inviti`**~~ | Applicata dall'utente l'11 dicembre 2026, `partecipanti.sql` passata sul server; verificati in sola lettura la regola «lo ritira chi è responsabile», le colonne `invito_id` e `tolto_il` e le due funzioni nuove | Fatto |
 | **CR-10: la misurazione col consenso** | Cambia la risposta alla domanda 3 per l'avvocato ([per la revisione](legale/per-la-revisione.md)): non più accesa con l'opposizione, ma spenta finché la persona non dice sì. Le soglie di [discovery](discovery/03-ipotesi-da-validare.md) si calcolano solo su chi acconsente: da dire nelle ipotesi | Con la CR-10 |
 | **CR-10: quali interessi, quale tutorial** | Da disegnare sulla tela prima di costruire (regola 9): le domande sugli interessi (si legano ai gusti del profilo pubblico, 5.3?) e le schermate del tutorial | Con la CR-10 |
-| **BUG-01, BUG-02** | Visti dall'utente sull'APK Android: si correggono e si riprovano su un telefono Android, con un APK nuovo | Con un telefono Android |
+| ~~**BUG-01, la Community su Android**~~ | Non è un errore: l'APK era aperto con un account che non è del team, e l'11 dicembre 2026 la parte pubblica è «chiusa», quindi la voce manca per regola (11, regola 1). Confermato dall'utente l'11 dicembre 2026 | Chiuso |
+| **BUG-02, le sottolineature su Android** | Corretto l'11 dicembre 2026: su Android l'app è sotto MaterialApp, e la barra, fuori dalle pagine, ereditava la doppia sottolineatura gialla dello stile mancante. `Testi.voceBarra` la toglie, con una prova. Da riprovare con l'APK nuovo | Con un telefono Android |
 
 ### Le live activity e i widget, chiesti dall'utente il 4 dicembre 2026
 

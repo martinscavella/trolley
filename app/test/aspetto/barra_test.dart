@@ -203,4 +203,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(scelte, isEmpty);
   });
+
+  testWidgets('fuori da un Material, come su Android, i nomi non sono '
+      'sottolineati (BUG-02)', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Align(
+          alignment: Alignment.bottomCenter,
+          child: SizedBox(
+            width: 350,
+            child: BarraPrincipale(
+              prima: [
+                VoceBarra(
+                  icona: Icons.luggage_outlined,
+                  etichetta: 'Viaggi',
+                  attiva: true,
+                  onTap: () {},
+                ),
+              ],
+              dopo: const [],
+              etichettaAggiungi: 'Nuovo viaggio',
+              onAggiungi: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final testo = tester.widget<RichText>(
+      find.descendant(of: find.text('Viaggi'), matching: find.byType(RichText)),
+    );
+    expect(testo.text.style?.decoration, TextDecoration.none);
+  });
 }

@@ -147,8 +147,8 @@ L'utente ha dato il resto della sua numerazione: le CR-01–08 sono quelle di Co
 | CR-09 | **Solo il responsabile ritira i link d'invito** ([03](prodotto/03-partecipanti-e-inviti.md), regola 1). Prima poteva farlo qualunque partecipante. **Costruita l'11 dicembre 2026** (migrazione `inviti`) |
 | CR-10 | **La registrazione e il primo ingresso rifatti**: il consenso esplicito alla misurazione, spenta di partenza, che si rifiuta e si revoca; l'informativa e i consensi; gli interessi e le preferenze; un tutorial che dice a cosa serve l'app ([01](prodotto/01-account-e-profilo.md), [15](prodotto/15-misurazione.md)) |
 | CR-12 | **I link d'invito valgono per più persone**, e togliere qualcuno ritira solo il link con cui era entrato e quelli che aveva creato, non più tutti: era questo a farli sembrare monouso. Scelta dell'utente, **costruita l'11 dicembre 2026** (migrazione `inviti`; tela, 31) |
-| BUG-01 | **Android: la Community non c'è.** La barra la mostra solo se l'ultima risposta del server dice che la parte pubblica è accesa: da vedere sul telefono Android |
-| BUG-02 | **Android: sottolineature sbagliate sui titoli della barra** |
+| BUG-01 | **Android: la Community non c'è.** Non è un errore (11 dicembre 2026): l'account aperto sull'Android non è del team, e con la parte pubblica «chiusa» la voce manca per regola |
+| BUG-02 | **Android: sottolineature sbagliate sui titoli della barra** · *corretto l'11 dicembre 2026*: la barra, fuori dalle pagine e senza un Material intorno, ereditava la sottolineatura dello stile mancante; la toglie `Testi.voceBarra`, con una prova |
 
 ---
 

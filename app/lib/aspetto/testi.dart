@@ -104,10 +104,14 @@ abstract final class Testi {
     height: 1.3,
   );
 
-  /// Le voci della barra in basso.
+  /// Le voci della barra in basso. La barra sta fuori dalle pagine: su
+  /// Android, sotto MaterialApp e senza un Material intorno, il testo
+  /// erediterebbe la doppia sottolineatura gialla con cui Flutter segnala
+  /// uno stile mancante (BUG-02). La si toglie qui.
   static const voceBarra = TextStyle(
     fontFamily: dmSans,
     fontSize: 14,
     fontWeight: FontWeight.w700,
+    decoration: TextDecoration.none,
   );
 }
